@@ -917,11 +917,18 @@ tpl("image", "okuni", 7, 7, () => {
 //  具体例同定（辞書）… 定義ひとつが 1つの型
 // ================================================================
 const it = (text, emoji, fact) => ({ text, emoji, fact });
+// 例を えらぶ ときは、しばらく 出して いない 例から 先に つかう（同じ 語が 続けて 出ないように）
+let defTick = 0;
+const freshSample = (list, n) => {
+  const out = shuffle(list).sort((x, y) => (x._used || 0) - (y._used || 0)).slice(0, n);
+  out.forEach((x) => (x._used = ++defTick));
+  return out;
+};
 function defTemplate(field, d) {
   tpl(field, d.id, d.lv, d.lv, () => {
     const np = Math.min(d.pos.length, 1 + rand(3));
-    const ps = sample(d.pos, np), ns = sample(d.neg, 4 - np);
-    const ch = [...ps.map((i) => ({ ...i, ok: true })), ...ns.map((i) => ({ ...i, ok: false }))];
+    const ps = freshSample(d.pos, np), ns = freshSample(d.neg, 4 - np);
+    const ch = [...ps.map(({ _used, ...i }) => ({ ...i, ok: true })), ...ns.map(({ _used, ...i }) => ({ ...i, ok: false }))];
     const q = build({ passage: d.def, ask: `「${d.word}」に　あてはまる　ものを　すべて　えらびましょう。`, multi: true, choices: ch.map(({ fact, ...c }) => c), note: d.note });
     q.explain = ch.map((c) => `${c.ok ? "⭕" : "✖️"}　${c.text.replace(/。$/, "")}\n　　…　${c.fact}`).join("\n");
     return q;

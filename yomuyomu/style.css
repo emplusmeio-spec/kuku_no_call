@@ -105,6 +105,10 @@ ruby rt { font-size: .45em; color: var(--sub); letter-spacing: 0; }
 
 /* 文の選択肢は 1れつで */
 .choices.long { grid-template-columns: 1fr; }
+/* 図の 選択肢：2×2 で 大きく */
+.choices.pics { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.choices.pics .choice { padding: 8px; }
+.choices.pics .choice svg { max-width: 300px; }
 .choices.long .choice { font-size: 20px; text-align: left; align-items: flex-start; line-height: 1.8; }
 .top .back, .top .tag, .top .hint { white-space: nowrap; }
 .top .hint { font-size: 14px; }

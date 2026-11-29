@@ -257,7 +257,8 @@
     if (isWord) speak(q.ask); // ことばチェックは 指示を 読み上げる
 
     const long = q.choices.some((c) => yomi(c.text || "").length > 9);
-    const box = el(`<div class="choices${long ? " long" : ""}"></div>`);
+    const pics = q.choices.every((c) => c.svg); // 図の 選択肢は 2×2 で 大きく 出す（細かい 図も 読みとれるように）
+    const box = el(`<div class="choices${long ? " long" : ""}${pics ? " pics" : ""}"></div>`);
     const buttons = q.choices.map((c, i) => {
       const b = el(`<button class="choice">${c.svg || ""}${c.emoji ? `<span class="emoji">${c.emoji}</span>` : ""}${c.text && c.text.trim() ? `<span>${rb(c.text)}</span>` : ""}</button>`);
       b.onclick = () => {

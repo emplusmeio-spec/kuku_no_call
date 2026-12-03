@@ -554,7 +554,7 @@ table.krec{width:100%;border-collapse:collapse;font-size:.9rem}table.krec th,tab
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="pwa.js?v=1119"></script>
-<script src="../darts.js?v=1127a"></script>
+<script src="../darts.js?v=1203a"></script>
 <script>
 (function(){
 const $=s=>document.querySelector(s);
@@ -674,7 +674,7 @@ let TWIN_J=Object.values(TWIN);
 /* スクリーニング（レベル チェック。11/26 19:20・19:27 ボス）: 学年を えらぶ → Lv10〜その学年の 上限 から 10もん（その レベルの 時間で）。
    まちがいが あれば、いちばん 低い まちがいレベルの 1つ 手前を 上限に して つぎの テスト。全問正解なら 同じ 範囲で もう一度。
    3かい 以上 テストして、全問正解できた 範囲の 上限が 開始レベル（さいだい 6かい）。Lv10 だけでも 全問正解 できなければ Lv6 から。
-   ダーツ: テスト 1かいごとに 100点 3本・80点 2本・60点 1本。開始レベルより 前の レベルでは ダーツは 出ない */
+   ダーツ: テスト 1かいごとに 100点 3本・80点 2本・60点 1本（12/3 ボス: 1/10 の かくりつで。期待値 1/10）。開始レベルより 前の レベルでは ダーツは 出ない */
 let PLACE_LO=8,PLACE_FLOOR=7;const PLACE_MIN=3,PLACE_MAX=6,PLACE_N=10;
 const GRADES=[['小1',46],['小2',50],['小3',77],['小4',77],['小5',77],['小6〜',77]];   /* 上限（0はじまり）: 小1 Lv36 まぜて 20まで／小2 Lv40 3けたの かず／小3〜 Lv67 */
 const SEN_MS=1050;   /* 11/27 9:28 ボス「0.7秒は短すぎる」「1.5倍」 */ //   /* 線分図: 全部を 見せる 時間（ミリびょう）。11/26 ボス OK */
@@ -717,7 +717,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='11/28a';
+const VER='12/3a';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -1998,7 +1998,7 @@ async function placeEnd(){const S=P.screen,score=Math.round((S.list.length-S.mis
   else S.hi=Math.max(PLACE_LO,low-1);
   if(done==null&&S.tests>=PLACE_MAX)done=S.hi;
   logAnswer({ev:'place-test',no:S.tests,score,hi:hi0,miss:S.miss.map(x=>x+1).join(','),next:done==null?S.hi:null,start:done,at:Date.now()});
-  let got=0;if(dn&&window.DARTS&&db&&TOKEN&&DARTS.bonus){try{got=await DARTS.bonus(dn,'tashihiki_place_'+Date.now(),'レベル チェック')}catch(e){got=0}}
+  let got=0;if(dn&&Math.random()<0.1&&window.DARTS&&db&&TOKEN&&DARTS.bonus){try{got=await DARTS.bonus(dn,'tashihiki_place_'+Date.now(),'レベル チェック')}catch(e){got=0}}
   const dl=got>0?`<br>🎯 ダーツ ＋${got}本！（いま ${DARTS.balance()}本）`:'';
   if(done==null){const no=S.tests;S.list=placeList(PLACE_LO,S.hi);S.i=0;S.miss=[];save();
     overlay(`${score}てん！`,`${no}かいめ おわり${dl}<br>つぎは ${no+1}かいめ`,'fix',()=>start(),'つぎへ');return}
@@ -2349,7 +2349,7 @@ function showResult(){
   `<h2>${cleared?'8もん れんぞく！':'れんぞく さいこう '+run+' もん'}</h2>
   <div id="dtBox"></div>
   <button class="btn" id="nextSet" style="font-size:1.2rem">${canNext?'つぎの レベルへ':'もういちど ちょうせん する？'}</button>${canNext?'<button class="btn ghost" id="sameSet" style="margin-left:8px">もういちど</button>':''}<div style="margin-top:10px"><button class="btn ghost" id="resKiroku">きろくを みる</button></div>`;
-  /* ダーツ（11/27 9:05 ボス）: はじめて クリアしたら 1本。じかん③（いちばん みじかい 時間）を はじめて クリアしたら 1本 ＋ ルーレット（1〜10、平均 2本）。
+  /* ダーツ（11/27 9:05 ボス）: はじめて クリアしたら 1本。じかん③（いちばん みじかい 時間）を はじめて クリアしたら 1本 ＋ ルーレット（1〜10、平均 2本）。12/3 ボス: 1本・ルーレットとも 1/10 の かくりつ（期待値 1/10）。
      レベルチェックで とばした 段・ていたいで もどって すすみなおして いる 段では 出ない */
   if(firstClear&&window.DARTS&&DARTS.clearBox&&db&&TOKEN&&!(P.dartFrom!=null&&P.stage<P.dartFrom)&&!(P.teiTo!=null&&P.stage<P.teiTo))DARTS.clearBox($('#dtBox'),'tashihiki_L'+(P.lay||0)+'_'+P.stage,/じかん③/.test(cur().name));
   $('#resKiroku').onclick=()=>showKiroku(P.stage,'result');

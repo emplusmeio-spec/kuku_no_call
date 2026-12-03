@@ -152,7 +152,9 @@ const DARTS = (() => {
     box.innerHTML = '<div class="dt-box">…</div>';
     await refresh();
     let gained = 0;
-    if (!has(unit + "_c")) { const got = await give(1, last ? [unit + "_c", unit + "_rp_t"] : [unit + "_c"], "クリア"); gained = got > 0 ? got : 0; }
+    // 12/3 ボス「ダーツの期待値を1/10に」: 1本も ルーレットの 権利も それぞれ 1/10 の かくりつ（はずれても クリアの 記録は のこす）
+    if (!has(unit + "_c")) { const n = Math.random() < 0.1 ? 1 : 0, keys = [unit + "_c"]; if (last && Math.random() < 0.1) keys.push(unit + "_rp_t");
+      const got = await give(n, keys, "クリア"); gained = got > 0 ? got : 0; }
     const show = () => {
       const pend = pending();
       box.innerHTML = `<div class="dt-box">${gained ? `<div class="dt-get">🎯 ダーツ ＋${gained}本！</div>` : ""}<div class="dt-now">いま もっている ダーツ 🎯 <b>${balance()}</b>本</div>${pend.length ? `<button class="dt-btn">ルーレットに チャレンジ（${pend.length}）</button>` : ""}</div>`;

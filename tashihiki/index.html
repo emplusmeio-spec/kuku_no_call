@@ -717,7 +717,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/3a';
+const VER='12/4a';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -2245,21 +2245,18 @@ function failOut(judged){
   <div class="fmed"><div class="fm">れんぞく さいこう ${run}もん</div></div>
   <div id="dtBox"></div>
   <button class="btn" id="again" hidden>もういちど？</button>`;
-  /* ていたい: さいこうきろくが のびない ちょうせんが STALL_N かい つづいたら、ベースの 段へ（つまずきの 多い 段だけ。クリアずみの 段は のぞく） */
-  const tq=STAGES[P.stage].twinQ?STAGES[P.stage].twinQ(N):null,twin=MODE==='normal'&&TWIN[P.stage]!=null?(tq!=null?O2N[tq]:TWIN[P.stage]):null,inPair=TWIN[P.stage]!=null||TWIN_J.includes(P.stage);
-  let stalled=false,backTo=null;
-  if(MODE==='normal'&&BACK[P.stage]!=null){P.stall=P.stall||{};const grew=SETMAX>((P.sbest||{})[P.stage]||0);P.sbest=P.sbest||{};if(grew)P.sbest[P.stage]=SETMAX;P.stall[P.stage]=grew?0:(P.stall[P.stage]||0)+1;if(P.stall[P.stage]>=STALL_N)backTo=BACK[P.stage];save()}
-  else if(!inPair&&BASE[P.stage]!=null&&!P.cleared.includes(P.stage)){P.stall=P.stall||{};const grew=((P.best||{})[P.stage]||0)>RUNBEST0;P.stall[P.stage]=grew?0:(P.stall[P.stage]||0)+1;stalled=P.stall[P.stage]>=STALL_N;save()}
-  if(stalled){const bs=basesOf(P.stage);fb.querySelector('#again').textContent='ていたい だっしゅつ モードへ';fb.querySelector('#again').insertAdjacentHTML('beforebegin',`<div class="stallmsg">さいこうきろくが ${STALL_N}かい のびて いないよ。<br>${esc(baseLabel(bs))} を ノーミスで 1しゅう して もどって こよう</div>`)}
+  /* 12/3 ボス: 「1かいで もどす」は やめた。さいこうきろくが のびない ちょうせんが STALL_N かい つづいたら、1つ 前の レベルへ もどして ていたい モード。
+     ミックスの レベルは ボスの へんじ待ち（いまは もどらない） */
+  const hadTwin=TWIN[P.stage]!=null,isMix=/ミックス/.test(STAGES[P.stage].name),twin=null,stalled=false;
+  let backTo=null;
+  if(MODE==='normal'&&P.stage>0&&!isMix){P.stall=P.stall||{};const grew=SETMAX>((P.sbest||{})[P.stage]||0);P.sbest=P.sbest||{};if(grew)P.sbest[P.stage]=SETMAX;P.stall[P.stage]=grew?0:(P.stall[P.stage]||0)+1;if(P.stall[P.stage]>=STALL_N)backTo=P.stage-1;save()}
   fb._stalled=stalled;
-  if(backTo!=null){fb._back=backTo;fb.querySelector('#again').textContent=`Lv.${backTo+1} へ もどる`;fb.querySelector('#again').insertAdjacentHTML('beforebegin',`<div class="stallmsg">さいこうきろくが ${STALL_N}かい のびて いないよ。<br>Lv.${backTo+1}「${esc(STAGES[backTo].name)}」から もういちど やって こよう</div>`)}
-  /* じかんの レベルで 1もんでも つまずいた → 対の じっくりへ もどして ていたい モード（11/24 ボス） */
-  if(twin!=null&&backTo==null){fb._twin=twin;fb._tq=NS===P.stage?{k:N,seed:CURSEED}:null;fb.querySelector('#again').textContent=`Lv.${twin+1} へ もどる`;fb.querySelector('#again').insertAdjacentHTML('beforebegin',`<div class="stallmsg">じっくりの Lv.${twin+1}「${esc(STAGES[twin].name)}」に もどるよ。<br>そこから 1だんずつ すすんで こよう</div>`)}
+  if(backTo!=null){fb._back=backTo;fb._tq=NS===P.stage&&STAGES[backTo].facts.map(String).includes(String(N))?{k:N,seed:CURSEED}:null;fb.querySelector('#again').textContent=`Lv.${backTo+1} へ もどる`;fb.querySelector('#again').insertAdjacentHTML('beforebegin',`<div class="stallmsg">さいこうきろくが ${STALL_N}かい のびて いないよ。<br>1つ 前の Lv.${backTo+1}「${esc(STAGES[backTo].name)}」から もういちど やって こよう</div>`)}
   /* くりあがりの 式だけの レベル: 3かい つづけて しっぱい → つぎから ほじょりん（くりあがりの 1）あり。8もん つづけて できたら ほじょりん なしに もどる（11/24 11:19 ボス） */
-  if(twin==null&&Q.aidable&&!(P.aid||{})[P.stage]){P.cf=P.cf||{};P.cf[P.stage]=(P.cf[P.stage]||0)+1;if(P.cf[P.stage]>=AID_N){P.aid=P.aid||{};P.aid[P.stage]=1;logAnswer({ev:'aid-on',lv:P.stage+1,st:P.stage,at:Date.now()});
+  if(!hadTwin&&Q.aidable&&!(P.aid||{})[P.stage]){P.cf=P.cf||{};P.cf[P.stage]=(P.cf[P.stage]||0)+1;if(P.cf[P.stage]>=AID_N){P.aid=P.aid||{};P.aid[P.stage]=1;logAnswer({ev:'aid-on',lv:P.stage+1,st:P.stage,at:Date.now()});
     fb.querySelector('#again').insertAdjacentHTML('beforebegin',`<div class="stallmsg">${AID_N}かい つづけて しっぱい したので、<br>つぎから くりあがりの 1 が 出るよ（ほじょりん）</div>`)}save()}
   $('#padwrap').after(fb);fitScreen();
-  const tk=qToken;setTimeout(()=>{if(tk!==qToken)return;const b=$('#again');b.hidden=false;padIntoView();try{b.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}b.onclick=()=>{const st=fb._stalled,tw=fb._twin,bk=fb._back;fb.remove();setRes=[];if(bk!=null){const from=P.stage;P.stall[from]=0;if(P.sbest)delete P.sbest[from];if(P.tei)delete P.tei[from];P.stage=bk;P.streak=P.streak||{};P.streak[bk]=0;save();logAnswer({ev:'back',lv:from+1,st:from,to:bk,at:Date.now()});ARMED=false;start();return}if(tw!=null){const from=P.stage;P.tei=P.tei||{};P.tei[tw]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:tw,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=tw;P.streak=P.streak||{};P.streak[tw]=0;save();logAnswer({ev:'tei-on',lv:from+1,st:from,to:tw,at:Date.now()});ARMED=false;start();return}if(st){P.stall[P.stage]=0;logAnswer({ev:'rescue-start',lv:P.stage+1,st:P.stage,at:Date.now()});startRescue('rescue',basesOf(P.stage));start();return}ARMED=true;start()}},lost?700+lost*110:300)}
+  const tk=qToken;setTimeout(()=>{if(tk!==qToken)return;const b=$('#again');b.hidden=false;padIntoView();try{b.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}b.onclick=()=>{const st=fb._stalled,tw=fb._twin,bk=fb._back;fb.remove();setRes=[];if(bk!=null){const from=P.stage;P.stall[from]=0;if(P.sbest)delete P.sbest[from];P.tei=P.tei||{};delete P.tei[from];P.tei[bk]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:bk,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=bk;P.streak=P.streak||{};P.streak[bk]=0;save();logAnswer({ev:'back',lv:from+1,st:from,to:bk,at:Date.now()});ARMED=false;start();return}if(tw!=null){const from=P.stage;P.tei=P.tei||{};P.tei[tw]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:tw,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=tw;P.streak=P.streak||{};P.streak[tw]=0;save();logAnswer({ev:'tei-on',lv:from+1,st:from,to:tw,at:Date.now()});ARMED=false;start();return}if(st){P.stall[P.stage]=0;logAnswer({ev:'rescue-start',lv:P.stage+1,st:P.stage,at:Date.now()});startRescue('rescue',basesOf(P.stage));start();return}ARMED=true;start()}},lost?700+lost*110:300)}
 /* 1もんごとの きろく。手もとは 300もんまで、クラウドの ログ（tashihiki_users/{鍵}/log/{日}）には ぜんぶ のこす（11/23 ボス） */
 function histPush(e){P.lastPlay=Date.now();P.hist.push(e);if(P.hist.length>300)P.hist=P.hist.slice(-300);
   const s=STAGES[NS]||{};if(Q&&Q.hints)e.hn=Q.hints;logAnswer({...e,st:NS,k:s.kind||'',lim:s.kind==='nare'?+limOf().toFixed(2):0,sk:streakOf()})}

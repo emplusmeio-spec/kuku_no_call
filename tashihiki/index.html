@@ -724,7 +724,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/4e';
+const VER='12/4f';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -1908,7 +1908,7 @@ function genCarryEq(k){const [a,b]=String(k).split('+').map(Number);return Objec
 function genAddEq(k){const [a,b]=String(k).split('+').map(Number);return Object.assign(one(a+b,`${a} ＋ ${b} ＝ ${a+b}`),{title:`${B(a)} ＋ ${B(b)}`,flash:false,draw:null,after:null,reveal:null,how:`${a}＋${b}（式だけ）`})}
 /* ＋1〜＋4 の タイルの 段は いつも ひだりの 数 → みぎの 数 → こたえ を 入れる（11/26 23:26 ボス「足す数足される数の入力忘れている」） */
 /* 12/4 ボス: タイルを 一瞬（0.5／0.3びょう）見せて かくす。入れるのは 同じ a・b・a＋b */
-function genAddFl(k){const q=genAddMv3(k),tl=q.timeline;q.draw=()=>{tl(()=>false)};q.timeline=null;q.tlBuild=false;q.flash=true;q.how=q.how.replace('うごかす','いっしゅん');return q}
+function genAddFl(k){const q=genAddMv3(k),tl=q.timeline;q.draw=()=>{tl(()=>false)};q.timeline=null;q.tlBuild=false;q.flash=true;q.noPeek=true;q.how=q.how.replace('うごかす','いっしゅん');return q}
 function genAddMv3(k){const [a,b]=String(k).split('+').map(Number);return teiMv(Object.assign(one(a+b,`${a} ＋ ${b} ＝ ${a+b}`),{title:`${B(a)} ＋ ${B(b)}`,...moveFrames(a,b),how:`${a}＋${b}（うごかす）`}),a,b,true)}
 function genAdd3(k){return String(k).includes(':')?genSen(String(k)):genAddEq(k)}
 function genOver5Mv(s){const [a,b]=choice(OVER5[s]);return teiMv(Object.assign(one(s,`${a} ＋ ${b} ＝ ${s}`),{title:`${B(a)} ＋ ${B(b)}`,...moveFrames(a,b),how:`${a}＋${b}（うごかす）`}),a,b)}
@@ -2246,7 +2246,7 @@ function start(){
     if(Q.timeline){f.innerHTML='';ready();Q.timeline(()=>token===qToken&&phase==='input')}
     else if(Q.draw){Q.draw();ready();
       if(Q.flash){const ms=Math.round((STAGES[NS].ms||1200)*(P.speed||1));
-        setTimeout(()=>{if(token!==qToken||phase!=='input'||Q.used)return;if(Q.hcover){const bu=f.querySelector('.bush');if(bu)bu.classList.remove('off')}else cover();f.classList.add('tap');$('#read').textContent='わからなければ ？を おして たしかめよう'},ms)}
+        setTimeout(()=>{if(token!==qToken||phase!=='input'||Q.used)return;if(Q.hcover){const bu=f.querySelector('.bush');if(bu)bu.classList.remove('off')}else cover();if(Q.noPeek){$('#read').textContent='';return}f.classList.add('tap');$('#read').textContent='わからなければ ？を おして たしかめよう'},ms)}
       else if(Q.hcover){f.classList.add('tap');$('#read').textContent='わからなければ ？を おして たしかめよう'}}
     else{f.innerHTML='<div class="qmark hide">？</div>';f.classList.add('tap');ready()}
   },build?FLASH:0); /* ふつうは 問題が 出たら すぐ 入力できる（まちじかん なし） */

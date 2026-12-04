@@ -724,7 +724,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/4g';
+const VER='12/4h';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -2390,8 +2390,9 @@ function showResult(){
      レベルチェックで とばした 段・ていたいで もどって すすみなおして いる 段では 出ない */
   if(firstClear&&window.DARTS&&DARTS.clearBox&&db&&TOKEN&&!(P.dartFrom!=null&&P.stage<P.dartFrom)&&!(P.teiTo!=null&&P.stage<P.teiTo))DARTS.clearBox($('#dtBox'),'tashihiki_L'+(P.lay||0)+'_'+P.stage,/じかん③/.test(cur().name));
   /* 12/4 ボス: 1セッション（じっくりの 段 〜 その まとまりの いちばん はやい 段）を はじめて おえたら、おうちの人に しらせる ボタン（LINE。おすのは 手で） */
-  if(firstClear&&sessEnd(P.stage)){const t=sessText(P.stage),bx=el('div','sessbox');
+  if(firstClear&&P.notify&&sessEnd(P.stage)){const t=sessText(P.stage),bx=el('div','sessbox');
     bx.innerHTML=`<div class="stallmsg">「${esc(sessName(sessStart(P.stage)))}」を さいごまで クリア！<br>おうちの人に しらせよう</div><a class="btn" href="${lineShare(t)}" target="_blank" rel="noopener" style="text-decoration:none;background:#06c755;display:inline-block;margin:6px 0 12px">LINE で しらせる</a>`;
+    {const a=bx.querySelector('a');a.onclick=e=>{if(window.PWA&&!DEBUG){e.preventDefault();PWA.gate(()=>window.open(a.href,'_blank','noopener'))}}}   /* LINE へ 出るので おうちの方の 確認 */
     $('#dtBox').after(bx);logAnswer({ev:'session',lv:P.stage+1,st:P.stage,from:sessStart(P.stage),at:Date.now()})}
   $('#resKiroku').onclick=()=>showKiroku(P.stage,'result');
   if(back){const nb=$('#nextSet'),ss=$('#sameSet');if(ss)ss.remove();
@@ -2488,6 +2489,7 @@ function renderAdult(){
   const opts=STAGES.map((s,i)=>`<option value="${i}" ${i===P.stage?'selected':''}>Lv.${i+1} ${esc(s.name)}</option>`).join('');
   a.innerHTML=`<div class="cap">おとな用　${ME?`いまの子: <b>${esc(ME.nick)}</b>（${esc(CUR||'')}）　`:''}版 ${VER}　Lv.${cur().lv}：${HOWTO[P.stage]||''}</div>
   <p>なまえ <input id="nameIn" value="${esc(P.name)}" style="width:8em">　こたえる時間 <input type="number" id="lim" min="1" max="20" step="0.5" value="${P.limit}" style="width:4em">秒　見せる時間 <select id="spd"><option value="1.5" ${P.speed==1.5?'selected':''}>ゆっくり ×1.5</option><option value="1" ${P.speed==1?'selected':''}>ふつう</option><option value="0.8" ${P.speed==0.8?'selected':''}>はやく ×0.8</option></select>　うごき <select id="aspd"><option value="1.5" ${P.aspeed==1.5?'selected':''}>ゆっくり</option><option value="1" ${(P.aspeed||1)==1?'selected':''}>ふつう</option><option value="0.6" ${P.aspeed==0.6?'selected':''}>はやく</option></select>　｜　レベル <select id="jump">${opts}</select></p>
+  <div class="notifybox" style="border:2px solid #06c755;border-radius:12px;padding:8px 12px;margin:8px 0"><label style="font-weight:700;font-size:1.05rem"><input type="checkbox" id="notifyIn" ${P.notify?'checked':''} style="width:1.3em;height:1.3em;vertical-align:middle"> まとまりを おえたら LINE で しらせる</label><br><small>じっくり〜いちばん はやい 段まで おえると、クリア画面に「LINE で しらせる」ボタンが 出ます（学年相当つき）。</small></div>
   ${CUR?`<p>この子の URL（べつの端末でも これを ひらけば つづき。家族以外に送らない）</p><div class="codebox">${kidURL(CUR)}</div><div class="pbar"><a class="btn ghost sm" href="${lineShare(APP+' '+(ME?ME.nick:'')+' さんの URL\n'+kidURL(CUR))}" target="_blank" rel="noopener" style="text-decoration:none">LINE で 送る</a><button class="btn ghost sm" id="hoCopy">コピー</button></div>`:''}
   <div class="pbar"><button class="btn sm" id="repBtn">おうちへ（連絡用）</button></div>
   <p>このレベルの もんだい（${cur().review?'まとめ: 各1回':'各2回連続'}の正解 ＋ 10問中${cur().review?9:CLEAR_MIN}問でクリア）</p><div class="chips">${chips}</div>
@@ -2498,6 +2500,7 @@ function renderAdult(){
   $('#spd').onchange=e=>{P.speed=+e.target.value||1;save();renderAdult()};
   $('#aspd').onchange=e=>{P.aspeed=+e.target.value||1;save()};
   $('#nameIn').onchange=e=>{P.name=e.target.value.trim();save()};
+  $('#notifyIn').onchange=e=>{P.notify=e.target.checked;save()};
   const hc=$('#hoCopy');if(hc)hc.onclick=()=>navigator.clipboard?.writeText(kidURL(CUR)).then(()=>alert_('コピーしました')).catch(()=>{});
   $('#repBtn').onclick=()=>{renderReport();showOnly('rep')};
   $('#jump').onchange=e=>{P.stage=+e.target.value;setRes=[];PAIR=null;delete P.fix;delete P.fixTotal;delete P.lvup;save();start()};

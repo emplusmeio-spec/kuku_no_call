@@ -554,7 +554,7 @@ table.krec{width:100%;border-collapse:collapse;font-size:.9rem}table.krec th,tab
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="pwa.js?v=1119"></script>
-<script src="../darts.js?v=1203a"></script>
+<script src="../darts.js?v=1204a"></script>
 <script>
 (function(){
 const $=s=>document.querySelector(s);
@@ -724,7 +724,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/4k';
+const VER='12/4l';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -2391,7 +2391,7 @@ function showResult(){
   <button class="btn" id="nextSet" style="font-size:1.2rem">${canNext?'つぎの レベルへ':'もういちど ちょうせん する？'}</button>${canNext?'<button class="btn ghost" id="sameSet" style="margin-left:8px">もういちど</button>':''}<div style="margin-top:10px"><button class="btn ghost" id="resKiroku">きろくを みる</button></div>`;
   /* ダーツ（11/27 9:05 ボス）: はじめて クリアしたら 1本。じかん③（いちばん みじかい 時間）を はじめて クリアしたら 1本 ＋ ルーレット（1〜10、平均 2本）。12/3 ボス: 1本・ルーレットとも 1/10 の かくりつ（期待値 1/10）。
      レベルチェックで とばした 段・ていたいで もどって すすみなおして いる 段では 出ない */
-  if(firstClear&&window.DARTS&&DARTS.clearBox&&db&&TOKEN&&!(P.dartFrom!=null&&P.stage<P.dartFrom)&&!(P.teiTo!=null&&P.stage<P.teiTo))DARTS.clearBox($('#dtBox'),'tashihiki_L'+(P.lay||0)+'_'+P.stage,/じかん③/.test(cur().name));
+  if(firstClear&&window.DARTS&&DARTS.clearBox&&db&&TOKEN&&!(P.dartFrom!=null&&P.stage<P.dartFrom)&&!(P.teiTo!=null&&P.stage<P.teiTo))DARTS.clearBox($('#dtBox'),'tashihiki_L'+(P.lay||0)+'_'+P.stage,sessEnd(P.stage));   /* 12/4 ボス: ルーレットは 1セッションの おわり */
   /* 12/4 ボス: 1セッション（じっくりの 段 〜 その まとまりの いちばん はやい 段）を はじめて おえたら、おうちの人に しらせる ボタン（LINE。おすのは 手で） */
   if(firstClear&&P.notify&&sessEnd(P.stage)){const t=sessText(P.stage),bx=el('div','sessbox');
     bx.innerHTML=`<div class="stallmsg">「${esc(sessName(sessStart(P.stage)))}」を さいごまで クリア！<br>おうちの人に しらせよう</div><a class="btn" href="${lineShare(t)}" target="_blank" rel="noopener" style="text-decoration:none;background:#06c755;display:inline-block;margin:6px 0 12px">LINE で しらせる</a>`;

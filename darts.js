@@ -16,8 +16,8 @@
 
 const DARTS = (() => {
   const ROULETTE = { s: [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 5], g: [2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 4, 10],
-    // t: たしひきラボの「じかん③ クリア」ルーレット（11/27）。1本×8・2本×3・10本×1 ＝ 平均 2本
-    t: [1, 2, 1, 1, 10, 1, 1, 2, 1, 1, 2, 1] };
+    // t: たしひきラボの「1セッション（じっくり〜いちばん はやい 段）を おえた」ルーレット（12/4 ボス: さいだい 5本）。1本×4・2本×4・3本×3・5本×1 ＝ 平均 2本
+    t: [1, 2, 1, 3, 5, 1, 2, 3, 1, 2, 3, 2] };
   const COL = "darts";
   let db = null, ctx = null, wallet = null, wid = null;
   const FV = () => firebase.firestore.FieldValue;
@@ -146,14 +146,14 @@ const DARTS = (() => {
   }
 
   // 演習の おわりに：メダルの 下に もらった本数と いまの本数、ルーレット
-  // たしひきラボ（11/27）: レベルを はじめて クリアしたら 1本（レベルごとに 1度だけ）。last（じかん③）なら ルーレットの 権利も
+  // たしひきラボ（11/27）: レベルを はじめて クリアしたら 1本（レベルごとに 1度だけ）。last（1セッションの おわり。12/4）なら ルーレットの 権利も
   async function clearBox(box, unit, last) {
     if (!wallet) { box.innerHTML = ""; return; }
     box.innerHTML = '<div class="dt-box">…</div>';
     await refresh();
     let gained = 0;
-    // 12/3 ボス「ダーツの期待値を1/10に」: 1本も ルーレットの 権利も それぞれ 1/10 の かくりつ（はずれても クリアの 記録は のこす）
-    if (!has(unit + "_c")) { const n = Math.random() < 0.1 ? 1 : 0, keys = [unit + "_c"]; if (last && Math.random() < 0.1) keys.push(unit + "_rp_t");
+    // 12/4 16:36 ボス: レベルを はじめて おえたら 1本。1セッションを おえたら（last）ルーレット（さいだい 5本）。12/3 の 1/10 の かくりつは やめた
+    if (!has(unit + "_c")) { const n = 1, keys = [unit + "_c"]; if (last) keys.push(unit + "_rp_t");
       const got = await give(n, keys, "クリア"); gained = got > 0 ? got : 0; }
     const show = () => {
       const pend = pending();

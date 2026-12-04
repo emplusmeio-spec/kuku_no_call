@@ -720,7 +720,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/4b';
+const VER='12/4c';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -1850,7 +1850,7 @@ function moveFrames(a,b,hint){
 }
 /* こたえる時間（びょう）: 段の きまり（lim）か 先生画面の 時間。limMul は その 何倍か（Lv25 総テストは 0.7倍） */
 /* 11/27 8:46 ボス: こたえが 2けたの ときは 入力に 時間が かかる → こたえ 1けた用の 時間（①3びょう）の 段で、こたえが 2けたの もんだいは 4/3倍（③ 1.5 → 2びょう。2けた用の 段と 同じ） */
-function limOf(){const s=STAGES[NS]||{},b=s.lim||P.limit,two=typeof Q!=='undefined'&&Q&&Q.fields&&Q.fields.length===1&&String(Q.fields[0].ans).length>=2&&b<4;return b*(s.limMul||1)*(two?4/3:1)+(s.kind==='nare'&&s.limAdd||0)}
+function limOf(){const s=STAGES[NS]||{},b=s.lim||P.limit,two=typeof Q!=='undefined'&&Q&&Q.fields&&Q.fields.length===1&&String(Q.fields[0].ans).length>=2&&b<4;return b*(s.limMul||1)+(two?0.5:0)+(s.kind==='nare'&&s.limAdd||0)}   /* 12/4 ボス: こたえが 2けたの ときは 一律 ＋0.5びょう（前は ×4/3） */
 /* ---- Lv21〜25 くりあがり（11/23 ボス）: key は 'a+b'。Lv21・23 は タイルを おすと 反対がわへ（5・10を つくる）。テストは 式だけ ---- */
 /* ていたい モード（11/24 21:17 ボス）: 式の 数字を かくし、タイルを 見て ひだりの 数 → みぎの 数 → こたえ を 入れる。数を 入れる までは タイルは うごかない */
 const TEI_REP=3;

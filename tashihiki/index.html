@@ -724,7 +724,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/7b';
+const VER='12/7c';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -800,6 +800,7 @@ async function boot(){
       const d=await db.collection(COL.invites).doc(code).get();
       if(!d.exists){gate(`<h2>この URL は つかえません</h2><p>コード <b>${esc(code)}</b> が みつかりません。</p>`);return}
       const inv=d.data();
+      if(inv.stopped){gate(`<h2>この URL は つかえません</h2><p>先生に きいてください。</p>`);return}   /* 12/7 ボス: 先生が URLを とめた 枝 */
       if(Array.isArray(inv.cands)&&inv.cands.length>1)return chooseKid(code,inv.cands);
       if(inv.uid&&await loadKid(inv.uid,code))return;
       /* 以前の作り（端末に かぎを おぼえる）で この コードから 登録した子: この 端末の かぎで コードを おさえて つづきから */
@@ -808,6 +809,7 @@ async function boot(){
           if(u.exists&&u.data().inv===code){await db.collection(COL.invites).doc(code).update({uid:old,usedAt:firebase.firestore.FieldValue.serverTimestamp()});if(await loadKid(old,code))return}}catch(e){}}}
       return registerScreen(code,inv,inv.uid||null);
     }
+    if(q.get('t')){try{const u=await db.collection(COL.users).doc(q.get('t')).get();const r=u.exists&&u.data().root;if(r){const iv=await db.collection(COL.invites).doc(r).get();if(iv.exists&&iv.data().stopped){gate(`<h2>この URL は つかえません</h2><p>先生に きいてください。</p>`);return}}}catch(e){}}
     if(q.get('t')&&await loadKid(q.get('t')))return; // 以前の ひきつぎ URL
   }catch(e){gate(`<h2>よみこめませんでした</h2><p>電波を たしかめて、もういちど ひらいてください。</p>`);return}
   gate(`<h2>${APP}</h2><p>先生や、つかっている人から もらった URL から ひらいてください。</p><p><a href="${BLOG}" target="_blank" rel="noopener">塾のブログ</a></p>`);
@@ -967,7 +969,7 @@ async function teacherScreen(){
     ${boardHTML(users,roots)}
     <div class="rep"><h3>新しい招待コードを発行</h3><div class="pbar"><input id="tLabel" placeholder="メモ（例: 年長 さくら組）" style="flex:1;font-size:1rem"><button class="btn sm" id="tNew">発行</button></div><div id="tNewOut"></div></div>`;
     roots.sort((a,b)=>(b.created?.seconds||0)-(a.created?.seconds||0)).forEach(r=>{
-      html+=`<div class="rep"><h3>${esc(r.label||'（メモなし）')}　<span class="mt" style="font-weight:400;color:var(--muted)">コード ${esc(r.id)}　${countBranch(r.id)} 人　${fmt(r.created)}</span> <button class="btn ghost sm hideBtn" data-c="${esc(r.id)}" style="float:right">隠す</button></h3><div class="codebox">${inviteURL(r.id)}</div><ul class="tree">${rootNode(r.id)}</ul></div>`});
+      html+=`<div class="rep"><h3>${esc(r.label||'（メモなし）')}　<span class="mt" style="font-weight:400;color:var(--muted)">コード ${esc(r.id)}　${countBranch(r.id)} 人　${fmt(r.created)}</span> <span style="float:right"><button class="btn ghost sm stopBtn" data-c="${esc(r.id)}">URLを止める</button> <button class="btn ghost sm hideBtn" data-c="${esc(r.id)}">隠す</button></span></h3><div class="codebox">${inviteURL(r.id)}</div><ul class="tree">${rootNode(r.id)}</ul></div>`});
     const orphan=users.filter(u=>!invites.some(i=>i.id===u.inv));
     if(orphan.length)html+=`<div class="rep"><h3>招待元が不明</h3><ul class="tree">${orphan.map(u=>`<li><span class="nm">${esc(u.nick)}</span><span class="mt">${umeta(u)}</span></li>`).join('')}</ul></div>`;
     html+=`<div class="rep"><h3>一覧（最終利用順）</h3><div class="tbl"><table class="tt"><tr><th>ニックネーム</th><th>枝</th><th>ステージ</th><th>できた</th><th>最終</th><th>この子の URL</th><th>飛び級・レベルチェック</th></tr>${users.sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0)).map(u=>`<tr><td>${esc(u.nick)}</td><td>${esc(u.root||'')}</td><td>${(u.stage||0)+1}</td><td>${u.seen||0}/${SEENTOTAL}</td><td>${fmt(u.updated)}</td><td><button class="btn ghost sm hoBtn" data-u="${esc(urlOf(u))}">コピー</button> <a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="${lineShare(`${APP} ${u.nick} さんの URL（家族以外に送らない）\n${urlOf(u)}`)}">LINE</a></td><td><select class="jSel" data-t="${esc(u.id)}" style="font-size:.85rem">${STAGES.map((st,i)=>`<option value="${i}" ${i===(u.stage||0)?'selected':''}>Lv.${i+1} ${esc(st.name)}</option>`).join('')}</select> <button class="btn sm jBtn" data-t="${esc(u.id)}">移動</button> <button class="btn ghost sm pBtn" data-t="${esc(u.id)}">レベルチェック</button></td></tr>`).join('')}</table></div><p class="mt" style="color:var(--muted);font-size:.8rem">レベルチェック: 押すと、その子が次にアプリを開いたとき、学年を選んで開始レベルを決めるテスト（10問×3回以上）が始まります。<br>飛び級: 選んだステージへ移し、それより前をクリア扱いにします。子どもの端末には、次にアプリを開いたとき（または次の10問の始め）に反映されます。<br>この子の URL はその子の鍵です（どの端末でも これを ひらけば つづき）。保護者本人にだけ送ってください。</p></div></div>`;
@@ -975,12 +977,16 @@ async function teacherScreen(){
     html+=`<div class="rep" id="dayPanel"><h3>毎日の とりくみ（グラフ）</h3><div class="pbar"><select id="daySel" style="font-size:1rem;flex:1">${users.slice().sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0)).map(u=>`<option value="${esc(u.id)}">${esc(u.nick)}（${esc(u.root||'')}）</option>`).join('')}</select><select id="dayLen" style="font-size:1rem"><option value="14">2週間</option><option value="30" selected>30日</option><option value="60">60日</option></select><button class="btn sm" id="dayGo">表示</button></div><div id="dayOut"></div></div>`;
     html+=`<div class="rep" id="logPanel"><h3>解答ログ（どこが 重い・軽い）</h3><p class="mt" style="color:var(--muted);font-size:.8rem">1もんごとの きろく（11/23 から）。レベル番号は 記録した ときの 版の もの。</p><div class="pbar"><button class="btn sm" id="logLoad">集計する</button><button class="btn ghost sm" id="logCsv" hidden>CSV ダウンロード</button></div><div id="logOut"></div></div>`;
     html+=`<div class="rep" id="dtPanel"></div>`;
-    if(hid.length)html+=`<div class="rep"><h3>隠した 枝（${hid.length}）</h3><p class="mt" style="color:var(--muted);font-size:.8rem">記録は のこっています。URL を ひらけば 子どもは つづきが できます。</p><ul class="tree">${hid.map(r=>`<li><span class="nm">${esc(r.label||'（メモなし）')}</span><span class="mt">コード ${esc(r.id)}　${usersAll.filter(u=>u.root===r.id).map(u=>esc(u.nick)+' Lv.'+((u.stage||0)+1)).join('、')||'登録なし'}</span> <button class="btn ghost sm unhideBtn" data-c="${esc(r.id)}">もどす</button></li>`).join('')}</ul></div>`;
+    if(hid.length)html+=`<div class="rep"><h3>隠した 枝（${hid.length}）</h3><p class="mt" style="color:var(--muted);font-size:.8rem">記録は のこっています。URL を ひらけば 子どもは つづきが できます。</p><ul class="tree">${hid.map(r=>`<li><span class="nm">${esc(r.label||'（メモなし）')}</span><span class="mt">コード ${esc(r.id)}　${usersAll.filter(u=>u.root===r.id).map(u=>esc(u.nick)+' Lv.'+((u.stage||0)+1)).join('、')||'登録なし'}</span> ${r.stopped?'<b style="color:#c33">URL 停止中</b> <button class="btn ghost sm unstopBtn" data-c="'+esc(r.id)+'">URLを使えるように戻す</button>':'<button class="btn ghost sm stopBtn" data-c="'+esc(r.id)+'">URLを止める</button>'} <button class="btn ghost sm unhideBtn" data-c="${esc(r.id)}">もどす</button></li>`).join('')}</ul></div>`;
     T.innerHTML=html;
     if(window.DARTS)DARTS.teacherPanel($('#dtPanel'),db).catch(e=>$('#dtPanel').innerHTML=`<p class="err">ダーツを よみこめません: ${esc(e.message||e)}</p>`);
     $('#logLoad').onclick=()=>logReport(users);
     $('#dayGo').onclick=()=>dayChart(users.find(u=>u.id===$('#daySel').value),+$('#dayLen').value);
     $('#tReload').onclick=dashboard;
+    /* URLを 止める: その コードの URL（?i=）と、その 枝の 子の ひきつぎ URL（?t=）で ひらけなく する。記録は のこる。止めると 先生画面からも 隠す */
+    document.querySelectorAll('.stopBtn,.unstopBtn').forEach(b=>b.onclick=async()=>{const s=b.classList.contains('stopBtn'),c=b.dataset.c,ns=usersAll.filter(u=>u.root===c).map(u=>u.nick).join('、')||'なし';
+      if(!confirm(s?`コード ${c}（${ns}）の URL を 止めます。記録は のこります。`:`コード ${c} の URL を また 使えるように します。`))return;b.disabled=true;
+      try{await db.collection(COL.invites).doc(c).update(s?{stopped:true,hidden:true}:{stopped:false});dashboard()}catch(e){b.textContent='失敗: '+(e.code||e.message);b.disabled=false}});
     document.querySelectorAll('.hideBtn,.unhideBtn').forEach(b=>b.onclick=async()=>{const h=b.classList.contains('hideBtn');if(h&&!confirm(`コード ${b.dataset.c} の 枝を 先生画面から 隠します（記録は のこります）`))return;b.disabled=true;
       try{await db.collection(COL.invites).doc(b.dataset.c).update({hidden:h});dashboard()}catch(e){b.textContent='失敗: '+(e.code||e.message);b.disabled=false}});$('#tOut').onclick=()=>fbAuth.signOut();
     document.querySelectorAll('.jBtn').forEach(b=>b.onclick=async()=>{const sel=document.querySelector(`.jSel[data-t="${b.dataset.t}"]`),to=+sel.value;b.disabled=true;

@@ -724,7 +724,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/4l';
+const VER='12/7a';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -896,6 +896,23 @@ $('#matesBack').onclick=()=>{renderMap();showOnly('map')};
 $('#matesReload').onclick=renderMates;
 /* 先生画面（?teacher） */
 /* 先生: 解答ログの 集計（レベルごと）と CSV */
+/* 1人の 毎日の 問題数（log/{日} の a の うち ev の ない もの）を 折れ線で。点の 上に 数。0の 日も 点を 出す */
+async function dayChart(u,len){const out=$('#dayOut');if(!u){out.innerHTML='';return}out.innerHTML='<p>読みこみ中…</p>';
+  let ds;try{ds=await db.collection(COL.users).doc(u.id).collection('log').get()}catch(e){out.innerHTML=`<p class="err">ログを 読めません: ${esc(e.code||e.message)}</p>`;return}
+  const cnt={},clr={};ds.forEach(d=>{const a=d.data().a||[];cnt[d.id]=a.filter(e=>!e.ev).length;clr[d.id]=a.filter(e=>e.ev==='clear').length});
+  const key=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  const days=[];for(let i=len-1;i>=0;i--)days.push(key(Date.now()-i*86400000));
+  const v=days.map(d=>cnt[d]||0),mx=Math.max(10,...v),W=Math.max(640,days.length*30),H=260,L=40,R=16,T=28,B=46,x=i=>L+(W-L-R)*(days.length>1?i/(days.length-1):.5),y=n=>T+(H-T-B)*(1-n/mx);
+  const tot=v.reduce((a,b)=>a+b,0),act=v.filter(n=>n>0).length;
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:${Math.min(W,640)}px;height:auto;background:#fff;border-radius:10px">`;
+  [0,.5,1].forEach(f=>{const n=Math.round(mx*f),yy=y(n);s+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#e5e0d8"/><text x="${L-6}" y="${yy}" font-size="11" text-anchor="end" dominant-baseline="central" fill="#999">${n}</text>`});
+  s+=`<polyline fill="none" stroke="#2f80d0" stroke-width="2.5" points="${v.map((n,i)=>x(i)+','+y(n)).join(' ')}"/>`;
+  v.forEach((n,i)=>{const d=days[i],wd=new Date(d+'T00:00').getDay();s+=`<circle cx="${x(i)}" cy="${y(n)}" r="${n?4.5:3}" fill="${n?'#2f80d0':'#ccc'}"/>`;
+    if(n)s+=`<text x="${x(i)}" y="${y(n)-10}" font-size="12" font-weight="700" text-anchor="middle" fill="#1d4f80">${n}</text>`;
+    if(clr[d])s+=`<text x="${x(i)}" y="${H-B+30}" font-size="10" text-anchor="middle" fill="#2a9d5c">★${clr[d]}</text>`;
+    const m=+d.slice(5,7),dd=+d.slice(8);s+=`<text x="${x(i)}" y="${H-B+16}" font-size="10" text-anchor="middle" fill="${wd===0?'#d33':wd===6?'#36c':'#777'}">${dd===1||i===0?m+'/':''}${dd}</text>`});
+  s+='</svg>';
+  out.innerHTML=`<p><b>${esc(u.nick)}</b>　${len}日で ${tot}問 ／ とりくんだ日 ${act}日 ／ いま Lv.${(u.stage||0)+1}</p><div class="tbl" style="overflow-x:auto">${s}</div><p class="mt" style="color:var(--muted);font-size:.8rem">点の 上の 数＝その日に といた 問題の 数。下の ★＝その日に クリアした レベルの 数。</p>`}
 async function logReport(users){const out=$('#logOut');out.innerHTML='<p>読みこみ中…</p>';const rows=[];
   try{for(const u of users){const ds=await db.collection(COL.users).doc(u.id).collection('log').get();ds.forEach(d=>(d.data().a||[]).forEach(e=>rows.push({...e,nick:u.nick,uid:u.id,day:d.id})))}}
   catch(e){out.innerHTML=`<p class="err">ログを 読めません（Firestore の ルールに log を 追加したか たしかめてください）: ${esc(e.code||e.message)}</p>`;return}
@@ -951,11 +968,14 @@ async function teacherScreen(){
     const orphan=users.filter(u=>!invites.some(i=>i.id===u.inv));
     if(orphan.length)html+=`<div class="rep"><h3>招待元が不明</h3><ul class="tree">${orphan.map(u=>`<li><span class="nm">${esc(u.nick)}</span><span class="mt">${umeta(u)}</span></li>`).join('')}</ul></div>`;
     html+=`<div class="rep"><h3>一覧（最終利用順）</h3><div class="tbl"><table class="tt"><tr><th>ニックネーム</th><th>枝</th><th>ステージ</th><th>できた</th><th>最終</th><th>この子の URL</th><th>飛び級・レベルチェック</th></tr>${users.sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0)).map(u=>`<tr><td>${esc(u.nick)}</td><td>${esc(u.root||'')}</td><td>${(u.stage||0)+1}</td><td>${u.seen||0}/${SEENTOTAL}</td><td>${fmt(u.updated)}</td><td><button class="btn ghost sm hoBtn" data-u="${esc(urlOf(u))}">コピー</button> <a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="${lineShare(`${APP} ${u.nick} さんの URL（家族以外に送らない）\n${urlOf(u)}`)}">LINE</a></td><td><select class="jSel" data-t="${esc(u.id)}" style="font-size:.85rem">${STAGES.map((st,i)=>`<option value="${i}" ${i===(u.stage||0)?'selected':''}>Lv.${i+1} ${esc(st.name)}</option>`).join('')}</select> <button class="btn sm jBtn" data-t="${esc(u.id)}">移動</button> <button class="btn ghost sm pBtn" data-t="${esc(u.id)}">レベルチェック</button></td></tr>`).join('')}</table></div><p class="mt" style="color:var(--muted);font-size:.8rem">レベルチェック: 押すと、その子が次にアプリを開いたとき、学年を選んで開始レベルを決めるテスト（10問×3回以上）が始まります。<br>飛び級: 選んだステージへ移し、それより前をクリア扱いにします。子どもの端末には、次にアプリを開いたとき（または次の10問の始め）に反映されます。<br>この子の URL はその子の鍵です（どの端末でも これを ひらけば つづき）。保護者本人にだけ送ってください。</p></div></div>`;
+    /* 12/7 ボス: 毎日の とりくみが わかる 折れ線グラフ（点の 上に その日の 問題数）。先生用 */
+    html+=`<div class="rep" id="dayPanel"><h3>毎日の とりくみ（グラフ）</h3><div class="pbar"><select id="daySel" style="font-size:1rem;flex:1">${users.slice().sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0)).map(u=>`<option value="${esc(u.id)}">${esc(u.nick)}（${esc(u.root||'')}）</option>`).join('')}</select><select id="dayLen" style="font-size:1rem"><option value="14">2週間</option><option value="30" selected>30日</option><option value="60">60日</option></select><button class="btn sm" id="dayGo">表示</button></div><div id="dayOut"></div></div>`;
     html+=`<div class="rep" id="logPanel"><h3>解答ログ（どこが 重い・軽い）</h3><p class="mt" style="color:var(--muted);font-size:.8rem">1もんごとの きろく（11/23 から）。レベル番号は 記録した ときの 版の もの。</p><div class="pbar"><button class="btn sm" id="logLoad">集計する</button><button class="btn ghost sm" id="logCsv" hidden>CSV ダウンロード</button></div><div id="logOut"></div></div>`;
     html+=`<div class="rep" id="dtPanel"></div>`;
     T.innerHTML=html;
     if(window.DARTS)DARTS.teacherPanel($('#dtPanel'),db).catch(e=>$('#dtPanel').innerHTML=`<p class="err">ダーツを よみこめません: ${esc(e.message||e)}</p>`);
     $('#logLoad').onclick=()=>logReport(users);
+    $('#dayGo').onclick=()=>dayChart(users.find(u=>u.id===$('#daySel').value),+$('#dayLen').value);
     $('#tReload').onclick=dashboard;$('#tOut').onclick=()=>fbAuth.signOut();
     document.querySelectorAll('.jBtn').forEach(b=>b.onclick=async()=>{const sel=document.querySelector(`.jSel[data-t="${b.dataset.t}"]`),to=+sel.value;b.disabled=true;
       try{await db.collection(COL.users).doc(b.dataset.t).update({jump:{to,at:Date.now()},stage:to});b.textContent='移動しました'}catch(e){b.textContent='失敗';b.disabled=false}});
@@ -2543,7 +2563,7 @@ function showKiroku(st,from){
 const DBG={next:null,mode:null,h:null};
 if(DEBUG){
   const _pick=pick;pick=function(){if(DBG.next!=null){const v=DBG.next;DBG.next=null;CURSEED=null;isReview=false;NS=P.stage;PAIR=null;return cur().facts.find(f=>String(f)===v)??v}return _pick()};
-  window.__T={get Q(){return Q},showResult:()=>showResult(),buildDeck:i=>buildDeck(i),get phase(){return phase},get P(){return P},get setRes(){return setRes},answer:v=>answer(v),start:()=>start(),get STAGES(){return STAGES},sessEnd:i=>sessEnd(i),flushLog:()=>flushLog(),logReport:u=>logReport(u),setCloud:(d,t,m)=>{db=d;TOKEN=t;ME=m}};
+  window.__T={get Q(){return Q},showResult:()=>showResult(),buildDeck:i=>buildDeck(i),get phase(){return phase},get P(){return P},get setRes(){return setRes},answer:v=>answer(v),start:()=>start(),get STAGES(){return STAGES},sessEnd:i=>sessEnd(i),dayChart:(u,l)=>dayChart(u,l),flushLog:()=>flushLog(),logReport:u=>logReport(u),setCloud:(d,t,m)=>{db=d;TOKEN=t;ME=m}};
   const st=document.createElement('style');st.textContent=`
   #dbgBtn{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:50;font-family:var(--font-display);font-weight:900;border:none;border-radius:999px;padding:10px 16px;background:var(--ink);color:var(--paper);box-shadow:0 4px 12px rgba(0,0,0,.2);cursor:pointer}
   #dbg{position:fixed;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:50;max-width:520px;margin-left:auto;max-height:70vh;overflow:auto;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:16px;padding:12px 14px;font-size:.85rem;box-shadow:0 8px 24px rgba(0,0,0,.25)}

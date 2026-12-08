@@ -350,6 +350,17 @@ button:focus-visible{outline:3px solid var(--dot);outline-offset:2px}
 .note{font-size:.85rem;color:var(--muted)}
 .step{width:68px;height:68px}
 /* 補数の わく（横ならび。5こずつ）と くさむら */
+.drill{position:fixed;inset:0;z-index:60;background:rgba(40,30,20,.45);display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
+.drill .dbox{background:var(--paper);border-radius:20px;padding:16px 18px 18px;width:min(96vw,620px);text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.drill .dq{font-family:var(--font-display);font-weight:900;font-size:clamp(34px,8vw,54px)}
+.drill .dmsg{font-weight:700;font-size:1.1rem;min-height:1.6em;margin:2px 0 10px}
+.drill .dtop{display:flex;align-items:center;justify-content:center;gap:10px}.drill .dplus{font-size:2rem;font-weight:900;color:var(--muted)}
+.drill .drow{display:flex;flex-direction:column;align-items:center;margin:4px 0 10px}.drill .dlab{font-weight:900;font-size:1.2rem;margin-bottom:2px}
+.drill .dgrid{--c:clamp(30px,7vw,46px);display:grid;grid-template-columns:repeat(5,var(--c));gap:4px;padding:6px;border:3px dashed var(--line);border-radius:12px;opacity:.55}
+.drill .dgrid.on{opacity:1;border-color:var(--accent,#e5562b);border-style:solid}.drill .dgrid.ok{opacity:1;border-color:#2a9d5c;border-style:solid}
+.drill .dgrid.ng{animation:dshake .4s}@keyframes dshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.drill .dgrid i{width:var(--c);height:var(--c);border-radius:22%;border:2px dashed var(--line);box-sizing:border-box}
+.drill .dgrid i.a{background:var(--dot);border:0}.drill .dgrid i.b{background:var(--five);border:0}
 .trow{--ts:clamp(22px,min(5.4vw,4vh),40px);position:relative;display:flex;gap:calc(var(--ts)*.5);padding:14px calc(var(--ts)*1.4) 34px 12px;align-items:center}
 .g5w{position:relative;display:flex;gap:4px;padding:4px;border-radius:10px;border:2px dashed var(--line);transition:gap .3s}
 .g5w .tc{width:var(--ts);height:var(--ts)}
@@ -724,7 +735,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/7c';
+const VER='12/8a';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -2290,6 +2301,29 @@ function start(){
   renderAdult();
 }
 /* ===== しっぱい（11/22 ボス）: まちがえたら「しっぱい」→ こたえを 出す（入力させない）→ 画面は そのままで「もういちど？」 ===== */
+/* ===== 12/7 ボス: 式だけの たしざんで しっぱい したら「タイルの イメージ」に もどる 演習 =====
+   7＋2 なら: ひだりの わくで タイルを 7まで ドラッグで ひっぱって 作る → みぎの わくで 2 → 下の「あわせて」の わくに 合計まで ドラッグ。数字の 入力は なし。
+   「反応できない＝タイルの イメージが ない」が 前提（12/7 19:08 ボス） */
+let drillOn=false;
+function drillOf(){if(MODE!=='normal'||!Q||!/（式だけ）$/.test(Q.how||''))return null;const m=String(N).match(/^(\d+)\+(\d+)$/);if(!m)return null;const a=+m[1],b=+m[2];
+  if(a+b>10||!/たしざん（式だけ|式だけ ミックス/.test(STAGES[P.stage].name))return null;return [a,b]}
+function tileDrill(a,b,done){drillOn=true;document.querySelectorAll('.drill').forEach(x=>x.remove());
+  const ov=el('div','drill');const grid=(id,cls,lab)=>`<div class="drow"><div class="dlab">${lab}</div><div class="dgrid ${cls}" data-id="${id}">${Array.from({length:10},(_,i)=>`<i data-i="${i}"></i>`).join('')}</div></div>`;
+  ov.innerHTML=`<div class="dbox"><div class="dq">${a} ＋ ${b}</div><div class="dmsg">タイルで 作って みよう</div>
+   <div class="dtop">${grid('A','a',a)}<div class="dplus">＋</div>${grid('B','b',b)}</div>${grid('C','c','あわせて')}<button class="btn" id="drillOk" hidden>できた！ もどる</button></div>`;
+  document.body.appendChild(ov);
+  const goal={A:a,B:b,C:a+b},msg={A:`ひだりに ${a}の タイルを 作ろう（ゆびで ひっぱる）`,B:`みぎに ${b}の タイルを 作ろう`,C:'あわせて いくつ？ 下に 作ろう'},order=['A','B','C'];let step=0;
+  const G=id=>ov.querySelector(`.dgrid[data-id="${id}"]`),paint=(id,n)=>[...G(id).children].forEach((c,i)=>{c.className=i<n?(id==='C'?(i<a?'a':'b'):id.toLowerCase()):''});
+  const setStep=()=>{order.forEach((id,i)=>G(id).classList.toggle('on',i===step));ov.querySelector('.dmsg').textContent=step<3?msg[order[step]]:'できた！ これが '+a+' ＋ '+b+' の タイル';if(step>=3){const k=ov.querySelector('#drillOk');k.hidden=false;k.onclick=()=>{ov.remove();drillOn=false;done&&done()}}};
+  let cur=null,cnt=0;
+  const cellAt=(x,y)=>{const e=document.elementFromPoint(x,y);return e&&e.parentElement&&e.parentElement.classList.contains('dgrid')&&e.parentElement.dataset.id===cur?+e.dataset.i:null};
+  ov.addEventListener('pointerdown',e=>{const g=e.target.closest('.dgrid');if(!g||step>=3||g.dataset.id!==order[step])return;e.preventDefault();cur=g.dataset.id;const i=cellAt(e.clientX,e.clientY);cnt=i==null?0:i+1;paint(cur,cnt)});
+  ov.addEventListener('pointermove',e=>{if(!cur)return;e.preventDefault();const i=cellAt(e.clientX,e.clientY);if(i!=null){cnt=i+1;paint(cur,cnt)}});
+  const up=()=>{if(!cur)return;const id=cur;cur=null;const g=G(id);
+    if(cnt===goal[id]){g.classList.add('ok');step++;logAnswer({ev:'drill',st:P.stage,n:a+'+'+b,f:id,at:Date.now()});setStep()}
+    else{g.classList.remove('ng');void g.offsetWidth;g.classList.add('ng');ov.querySelector('.dmsg').textContent=`${cnt}こ に なったよ。もういちど`+(id==='C'?'':`（${goal[id]}こ）`);setTimeout(()=>{if(G(id)&&!G(id).classList.contains('ok'))paint(id,0)},700)}};
+  ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up);
+  setStep()}
 function failOut(judged){
   if(!judged){ /* まちがった キーを おした とき */
     phase='shown';$('#pad').classList.add('locked');barStop();
@@ -2331,7 +2365,7 @@ function failOut(judged){
   if(!hadTwin&&Q.aidable&&!(P.aid||{})[P.stage]){P.cf=P.cf||{};P.cf[P.stage]=(P.cf[P.stage]||0)+1;if(P.cf[P.stage]>=AID_N){P.aid=P.aid||{};P.aid[P.stage]=1;logAnswer({ev:'aid-on',lv:P.stage+1,st:P.stage,at:Date.now()});
     fb.querySelector('#again').insertAdjacentHTML('beforebegin',`<div class="stallmsg">${AID_N}かい つづけて しっぱい したので、<br>つぎから くりあがりの 1 が 出るよ（ほじょりん）</div>`)}save()}
   $('#padwrap').after(fb);fitScreen();
-  const tk=qToken;setTimeout(()=>{if(tk!==qToken)return;const b=$('#again');b.hidden=false;padIntoView();try{b.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}b.onclick=()=>{const st=fb._stalled,tw=fb._twin,bk=fb._back;fb.remove();setRes=[];if(fb._mix){const from=P.stage,L=fb._mix;P.stall[from]=0;if(P.sbest)delete P.sbest[from];P.best=P.best||{};P.best[from]=0;P.mixBack={to:from,list:L,i:0};if(fb._tq)P.teiQ={st:L[0],k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=L[0];P.streak=P.streak||{};P.streak[L[0]]=0;save();logAnswer({ev:'mixback',lv:from+1,st:from,to:L[0],at:Date.now()});ARMED=false;start();return}if(bk!=null){const from=P.stage;P.stall[from]=0;if(P.sbest)delete P.sbest[from];P.best=P.best||{};P.best[from]=0;P.tei=P.tei||{};delete P.tei[from];P.tei[bk]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:bk,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=bk;P.streak=P.streak||{};P.streak[bk]=0;save();logAnswer({ev:'back',lv:from+1,st:from,to:bk,at:Date.now()});ARMED=false;start();return}if(tw!=null){const from=P.stage;P.tei=P.tei||{};P.tei[tw]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:tw,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=tw;P.streak=P.streak||{};P.streak[tw]=0;save();logAnswer({ev:'tei-on',lv:from+1,st:from,to:tw,at:Date.now()});ARMED=false;start();return}if(st){P.stall[P.stage]=0;logAnswer({ev:'rescue-start',lv:P.stage+1,st:P.stage,at:Date.now()});startRescue('rescue',basesOf(P.stage));start();return}ARMED=true;start()}},lost?700+lost*110:300)}
+  const tk=qToken,drill=drillOf();setTimeout(()=>{if(tk!==qToken)return;if(drill){tileDrill(drill[0],drill[1],()=>{if(tk!==qToken)return;const b=$('#again');b.hidden=false;padIntoView();try{b.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}})}const b=$('#again');b.hidden=drillOn;padIntoView();try{b.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}b.onclick=()=>{const st=fb._stalled,tw=fb._twin,bk=fb._back;fb.remove();setRes=[];if(fb._mix){const from=P.stage,L=fb._mix;P.stall[from]=0;if(P.sbest)delete P.sbest[from];P.best=P.best||{};P.best[from]=0;P.mixBack={to:from,list:L,i:0};if(fb._tq)P.teiQ={st:L[0],k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=L[0];P.streak=P.streak||{};P.streak[L[0]]=0;save();logAnswer({ev:'mixback',lv:from+1,st:from,to:L[0],at:Date.now()});ARMED=false;start();return}if(bk!=null){const from=P.stage;P.stall[from]=0;if(P.sbest)delete P.sbest[from];P.best=P.best||{};P.best[from]=0;P.tei=P.tei||{};delete P.tei[from];P.tei[bk]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:bk,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=bk;P.streak=P.streak||{};P.streak[bk]=0;save();logAnswer({ev:'back',lv:from+1,st:from,to:bk,at:Date.now()});ARMED=false;start();return}if(tw!=null){const from=P.stage;P.tei=P.tei||{};P.tei[tw]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:tw,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=tw;P.streak=P.streak||{};P.streak[tw]=0;save();logAnswer({ev:'tei-on',lv:from+1,st:from,to:tw,at:Date.now()});ARMED=false;start();return}if(st){P.stall[P.stage]=0;logAnswer({ev:'rescue-start',lv:P.stage+1,st:P.stage,at:Date.now()});startRescue('rescue',basesOf(P.stage));start();return}ARMED=true;start()}},lost?700+lost*110:300)}
 /* 1もんごとの きろく。手もとは 300もんまで、クラウドの ログ（tashihiki_users/{鍵}/log/{日}）には ぜんぶ のこす（11/23 ボス） */
 function histPush(e){P.lastPlay=Date.now();P.hist.push(e);if(P.hist.length>300)P.hist=P.hist.slice(-300);
   const s=STAGES[NS]||{};if(Q&&Q.hints)e.hn=Q.hints;logAnswer({...e,st:NS,k:s.kind||'',lim:s.kind==='nare'?+limOf().toFixed(2):0,sk:streakOf()})}

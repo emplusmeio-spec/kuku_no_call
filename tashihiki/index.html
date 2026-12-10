@@ -605,7 +605,7 @@ const BUN_K=k=>{const r=[];for(let T=6;T<=10;T++){r.push(T+':'+k);if(T-k!==k)r.p
 const ST3=[],ST3_TWIN={},ST3_BACK={},ST3_TILE={},ST3_BUN={},ST3_AT=5,ST3_OLD=15,MIXC={};let ST3_E1=8;
 {const push=(s,kind)=>{ST3.push([s,kind]);return ST3_AT+ST3.length-1};
  const SK=['6a','6b','7a','7b','8a','8b','9a','9b'];
- const SEN=s=>Object.assign(s,{limAdd:0.5}),EQ=s=>Object.assign(s,{limAdd:-0.3});
+ const SEN=s=>Object.assign(s,{limAdd:0.5}),EQ=s=>s   /* 12/10 ボス「-0.3秒やめて」 */;
  const sT=push(S('6〜9は 5と いくつ',SK,0,k=>genSen(k)),'try'),sN=push(SEN(S('6〜9は 5と いくつ（じかん）',SK,0,k=>genSen(k))),'nare');ST3_TWIN[sN]=sT;
  const uniq=a=>[...new Set(a)],E={},B={};
  for(let k=1;k<=4;k++){
@@ -735,7 +735,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/10a';
+const VER='12/10b';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;

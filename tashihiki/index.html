@@ -622,6 +622,27 @@ const ST3=[],ST3_TWIN={},ST3_BACK={},ST3_TILE={},ST3_BUN={},ST3_AT=5,ST3_OLD=15,
   if(k>=2){const m=push(SEN(S(`${nm} といくつ ミックス（じかん）`,uniq(ks.flatMap(BUN_K)),0,x=>genAdd3(x))),'nare');MIXC[m]=ks.map(j=>B[j]);ST3_TWIN[m]=t}}
  const fe=push(EQ(S('6〜10 ぜんぶ 式だけ ミックス（じかん）',uniq([1,2,3,4].flatMap(ADD_K)),0,x=>genAddEq(x))),'nare');MIXC[fe]=[1,2,3,4].map(j=>E[j]);ST3_TWIN[fe]=ST3_TILE[4];
  const f=push(SEN(S('6〜10 ぜんぶ といくつ ミックス（じかん）',uniq([1,2,3,4].flatMap(BUN_K).concat('10:5')),0,x=>genAdd3(x))),'nare');MIXC[f]=[1,2,3,4].map(j=>B[j]);ST3_TWIN[f]=ST3_TILE[4]}
+/* ===== ひきざんの 段（12/15 ボス）=====
+   のこりは・ちがいは は ことばの ちがいだけ なので 時間なし。答えらんに「−」は 出さない。
+   ことば ミックス（とったら・ちがい・あわせたら・たしたら）が この 段の 目標（時間なし）。
+   そのあと はじめて「−」の 式: A 5までから ひく／B 6〜10から（こたえ 5いじょう）／A・B ミックス／C 6〜10から（こたえ 5より 小さい）／A・C ミックス／A・B・C ミックス。
+   それぞれ じっくり → じかん①②③。こたえが 0 に なる 問題は 8もんの ちょうせんで かならず 1かいだけ（zero）。
+   10の なかま は くりあがりの じゅんびなので、ひきざんの あと（10と いくつの 前）へ うつした */
+const SUB=[],SUB_TWIN={},SUB_BASE={},SUB_AT=ST3_AT+ST3.length;
+{const push=(s,kind)=>{SUB.push([s,kind]);return SUB_AT+SUB.length-1},Z=s=>Object.assign(s,{zero:true});
+ const F=(lo,hi,ok)=>{const r=[];for(let a=lo;a<=hi;a++)for(let b=1;b<=a;b++)if(ok(a,b))r.push(a+'-'+b);return r};
+ const isZ=k=>{const [a,b]=String(k).split('-');return a===b},ZK=s=>Object.assign(s,{zero:true,isZero:isZ});
+ const SA=F(1,5,()=>true),SB=F(6,10,(a,b)=>a-b>=5),SC=F(6,10,(a,b)=>a-b<5);
+ const n=push(Z(S('のこりは',[6,7,8,9,10],0,k=>tapLeft(k))),'try');
+ const c=push(Z(S('ちがいは',[6,7,8,9,10],0,k=>diffToggle(k))),'try');SUB_BASE[c]=n;
+ push(Z(S('ことば たす・ひく',['とる','ちがい','あわせ','たす'],0,k=>genWords(k))),'try');
+ const G={};
+ [['A','ひきざん A（5までから ひく）',SA,null],['B','ひきざん B（6〜10から・こたえ 5いじょう）',SB,null],['AB','ひきざん A・B ミックス',SA.concat(SB),['A','B']],
+  ['C','ひきざん C（6〜10から・こたえ 5より 小さい）',SC,null],['AC','ひきざん A・C ミックス',SA.concat(SC),['A','C']],['ABC','ひきざん A・B・C ミックス',SA.concat(SB,SC),['A','B','C']]].forEach(([g,nm,fs,mx])=>{
+  const t=push(ZK(S(nm,fs,0,k=>genSubEq(k))),'try');
+  const e=push(ZK(S(nm.endsWith('）')?nm.replace(/）$/,'・じかん）'):nm+'（じかん）',fs,0,k=>genSubEq(k))),'nare');SUB_TWIN[e]=t;G[g]=[t,e];
+  if(mx){MIXC[t]=mx.map(x=>G[x][0]);MIXC[e]=mx.map(x=>G[x][1])}});
+ push(S('10の なかま',[1,2,3,4,5,6,7,8,9],0,k=>lineFill(k),0,5.5),'try');}   // ためす: タイルの かたまりを 数直線に（どこに おいても よい）
 const STAGES=[
  S('0〜5 まとめ',['みる','どこまで','たす','かくす'],1200,k=>gen05(k),1),   // 0〜5 の 総復習（くわしくは べつアプリ）
  S('どこまで？',[6,7,8,9,10],0,k=>genWhere(k),0,3),                      // 教える: 数字→量（わくを タップ）
@@ -629,13 +650,7 @@ const STAGES=[
  S('6〜10を 見る',[6,7,8,9,10],1000,k=>genSee(k),0,3),              // タイル→数（5と なんぼで 見る）
  S('5と いくつで',[1,2,3,4,5],0,k=>genFivePlus(k),0,3),              // 式→数（5＋□）
  ...ST3.map(x=>x[0]),   /* Lv12〜: 3だんかいめ（上の ST3） */
- S('10の なかま',[1,2,3,4,5,6,7,8,9],0,k=>lineFill(k),0,5.5),          // ためす: タイルの かたまりを 数直線に ドラッグ（どこに おいても よい）
- S('のこりは',[6,7,8,9,10],0,k=>tapLeft(k)),                      // ためす: おすと きえる（5の かたまりは まとめて きえる）
- S('のこりは（じかん）',[6,7,8,9,10],0,k=>tapLeft(k)),             // Lv14 と おなじ もんだいで 時間制限あり（11/22 22:10 ボス）
- S('ちがいは',[6,7,8,9,10],0,k=>diffToggle(k)),                      // Lv16 じっくり: さいしょから タイル。下の だんを おすと 左よせ・右よせ（11/23 ボス）
- S('ちがいは（じかん）',[6,7,8,9,10],0,k=>diffToggle(k,true)),             // Lv17 Lv16 の テスト（時間は ほかと おなじ）
- S('ひきざん（式だけ）',[6,7,8,9,10],0,k=>genLeftEq(k)),           // Lv18 じっくり（11/23 ボス）
- S('ひきざん（式だけ・じかん）',[6,7,8,9,10],0,k=>genLeftEq(k)),   // Lv19 Lv18 の テスト
+ ...SUB.map(x=>x[0]),   /* のこりは〜ひきざん A・B・C、10の なかま（12/15 ボス。上の SUB） */
  S('10と いくつ',['10たす','じゅうたす','じゅうひくばら','じゅうひく'],1200,k=>genTeen(k)),
  /* Lv21〜25 くりあがり（11/23 14:51 ボス） */
  S('くりあがり①',CARRY_A,0,k=>genCarryMv(k)),                        // Lv21 じっくり: 6〜9＋1〜5（10に なる ものは 出さない。いれかえも）。おした タイルは 反対がわへ
@@ -674,20 +689,20 @@ const STAGES=[
  ...PAIR3('たしざん まぜて',T3MIX,k=>genMix3(k),1),                                                              // Lv56・57 くりあがり なし・あり（Lv33〜55 の かた）の ミックス（11/24 11:34 ボス）
  ...PAIR3('ぜんぶ くりあがる',['x'],k=>{const [a,b]=numK(6,k);return carryQ(a,b,'e','o','かた6')},1),               // Lv56・57 999＋299
 ];
-LEVELS.splice(ST3_AT,ST3_OLD,...ST3.map(x=>[0,x[0].name]));
+LEVELS.splice(ST3_AT,ST3_OLD,...ST3.map(x=>[0,x[0].name]));LEVELS.splice(SUB_AT,7,...SUB.map(x=>[0,x[0].name]));
 STAGES.forEach((s,i)=>{s.p=LEVELS[i][0];s.lv=i+1});
 /* 学校で ならう 時期の めやす（教育出版 令和6年度版。ひき算は 推測）。スタート画面に 出す（11/23 ボス） */
 const WHEN0=i=>i<=3?'小1 4〜5月ごろ':i<=6?'小1 5〜6月ごろ':i<=30?'小1 6月ごろ':i<=31?'小1 5〜6月ごろ':i<=33?'小1 6〜7月ごろ':i<=37?'小1 7月ごろ':i===38?'小1 9月ごろ':i<=43?'小1 10〜11月ごろ':i<=45?'小1 12月ごろ':i===46?'小1 1月ごろ':i<=50?'小2 6月ごろ':'小3 5月ごろ';
 /* つまずきの 多い 段 と、その ベースに なる 段（0はじまり）。ていたい だっしゅつ・ふりかえりで ベースを ノーミスで 1しゅう する（11/23 ボス）
    Lv3→Lv1 ／ Lv4→Lv3 ／ Lv5→Lv4 ／ Lv9〜12（分解）→Lv5〜8（11/23 19:57 ボス）／ Lv13（10の なかま）→Lv10 ／ Lv16・17（ちがいは）→Lv14 ／ Lv21〜25（くりあがり）・Lv26・27（くりさがり）→Lv13 */
 /* 下の BASE・TWIN・TL・GRADES・WHEN0 の 番号は「3だんかいめが 26こ」の ときの もの。段を 足したら ST3_D だけ うしろへ ずらす（shK） */
-const ST3_D=ST3.length-26,shK=i=>i>=31?i+ST3_D:i,shM=M=>{const r={};for(const [k,v] of Object.entries(M))r[shK(+k)]=Array.isArray(v)?v.map(shK):typeof v==='number'&&v>=31?shK(v):v;return r};
-const BASE=shM({2:0,3:2,4:3,31:6,34:32,35:32,39:31,40:31,41:31,42:31,43:31,44:31,45:31});   /* 11/26: 番号を 6つ ずらした。もとの Lv8〜11 の ぶんは BACK に かえた */
+const ST3_D=ST3.length-26,D2=SUB.length-7,shK=i=>i>=38?i+ST3_D+D2:i===31?SUB_AT+SUB.length-1:i>=31?i+ST3_D:i,shM=M=>{const r={};for(const [k,v] of Object.entries(M))r[shK(+k)]=Array.isArray(v)?v.map(shK):typeof v==='number'&&v>=31?shK(v):v;return r};
+const BASE=Object.assign(shM({2:0,3:2,4:3,31:6,39:31,40:31,41:31,42:31,43:31,44:31,45:31}),SUB_BASE);   /* 11/26: 番号を 6つ ずらした。もとの Lv8〜11 の ぶんは BACK に かえた */
 /* さいこうきろくが STALL_N かい のびなかったら もどる 先（0はじまり）。Lv14〜17（もとの Lv8〜11）→ Lv10。Lv10 → Lv6。もどった 先から じゅんに クリアしなおす（11/26 16:58 ボス） */
 const BACK=Object.assign({},ST3_BACK);   /* 11/26 23:13: 3だんかいめを 組みかえた。分解（時間なし）→ その たす数の タイル。＋k の タイル → ＋(k-1) の タイル */
 /* じかんの レベル → 対に なる じっくりの レベル（0はじまり）。じかんの レベルで 1もんでも つまずいたら、じっくりへ もどして「ていたい モード」。
    そこで 8もん つづけて できたら もとの じかんの レベルへ（11/24 21:17・22:04 ボス）。対の ある レベルでは「さいこうきろくが 3かい のびない → ていたい だっしゅつ」は つかわない */
-const TWIN=Object.assign({},ST3_TWIN,shM({33:32,35:34,37:36,40:39,42:41,45:44,60:59,63:62,65:64,67:66,69:68,71:70,73:72,75:74,77:76}));
+const TWIN=Object.assign({},ST3_TWIN,SUB_TWIN,shM({40:39,42:41,45:44,60:59,63:62,65:64,67:66,69:68,71:70,73:72,75:74,77:76}));
 let TWIN_J=Object.values(TWIN);
 /* スクリーニング（レベル チェック。11/26 19:20・19:27 ボス）: 学年を えらぶ → Lv10〜その学年の 上限 から 10もん（その レベルの 時間で）。
    まちがいが あれば、いちばん 低い まちがいレベルの 1つ 手前を 上限に して つぎの テスト。全問正解なら 同じ 範囲で もう一度。
@@ -706,13 +721,13 @@ const baseLabel=bs=>bs.length>1?`Lv.${bs[0]+1}〜${bs[bs.length-1]+1}`:`Lv.${bs[
 /* ボスの 指示（11/22）より: Lv1 復習・Lv4 このまま（時間）・Lv5 なれる・Lv8 時間しばり（Lv6 は 11/22 18:05 ボス「Lv6時間制限なし」）・Lv7 なれる・Lv10 定着テスト（11/22 19:26 Lv9と いれかえ）・Lv14 合格2秒・Lv15 なれる → nare
    Lv2 数字→量・Lv3 量→数字（時間 なし。11/22 ボス）→ teach ／ Lv9・Lv11〜13（試行錯誤）→ try ／ Lv16〜21 は「未定（変更なし）」なので もとの 時間あり（nare）のまま。かってに かえない */
 const KIND=['nare','teach','teach','nare','nare','try','nare','nare','nare','try','nare','nare','nare','nare','nare','nare','try','nare','try','nare','try','try','nare','try','nare','try','nare','nare','try','nare','try','nare','nare','try','nare','nare','teach','teach','teach','nare','try','try','try','try','try','try','try','try','try','nare','try','try','nare','try','nare','try','nare','try','nare','try','nare','try','nare','try','nare','try','nare'];
-KIND.splice(ST3_AT,ST3_OLD,...ST3.map(x=>x[1]));
+KIND.splice(ST3_AT,ST3_OLD,...ST3.map(x=>x[1]));KIND.splice(SUB_AT,7,...SUB.map(x=>x[1]));
 STAGES.forEach((s,i)=>{s.kind=KIND[i]||'nare'});
 /* ===== 時間ありの レベルは ぜんぶ じかん①②③ の 3レベルに（11/26 19:54・19:57 ボス「各レベルで時間制限で段階」「A案」）=====
    ③が「スムーズ」の 目安（3＋4 が 1.5びょう）。①は ③の 2倍、②は ③の 4/3倍。TL は ①の 1らんあたりの びょう数（こたえの らんが 3つなら 3倍）:
    こたえ 1けた 3（③1.5）／こたえ 2けた・くりさがり 4（③2）／3けたの 数を よむ 6（③3）／3けたの くりあがり 1らん 3（③ 3らんで 4.5、4らんで 6）
    上の STAGES・TWIN・BASE・BACK・GRADES・PLACE_* は「分ける 前」の 番号（lay12）で 書いて あり、ここで 新しい 番号に なおす。O2N: 前の 番号 → 新しい 番号（①）、N2O: その ぎゃく */
-const TL=(M=>{const r={};for(const k in M)r[shK(+k)]=M[k];return r})({0:3,3:3,4:3,33:3,35:3,37:3,38:4,40:4,42:4,43:4,45:4,46:4,50:6,60:3,63:3,65:3,67:3,69:3,71:3,73:3,75:3,77:3});ST3.forEach((x,i)=>{if(x[1]==='nare')TL[ST3_AT+i]=3});
+const TL=(M=>{const r={};for(const k in M)r[shK(+k)]=M[k];return r})({0:3,3:3,4:3,38:4,40:4,42:4,43:4,45:4,46:4,50:6,60:3,63:3,65:3,67:3,69:3,71:3,73:3,75:3,77:3});ST3.forEach((x,i)=>{if(x[1]==='nare')TL[ST3_AT+i]=3});SUB.forEach((x,i)=>{if(x[1]==='nare')TL[SUB_AT+i]=3});
 const O2N=[],N2O=[],O2ALL=[],MIXBACK={};   /* MIXBACK: ミックスの 段 → ていたい した ときに クリアする 段（同じ しゅるい・同じ 時間） */
 {const old=STAGES.slice(),oldL=LEVELS.slice();STAGES.length=0;LEVELS.length=0;
  old.forEach((s,i)=>{const done=/じかん[①②③]/.test(s.name);O2N[i]=STAGES.length;O2ALL[i]=[];
@@ -725,7 +740,7 @@ const O2N=[],N2O=[],O2ALL=[],MIXBACK={};   /* MIXBACK: ミックスの 段 → �
  reKey(TWIN,v=>O2N[v]);reKey(BACK,v=>O2N[v]);reKey(BASE,v=>Array.isArray(v)?v.map(x=>O2N[x]):O2N[v]);TWIN_J=[...new Set(Object.values(TWIN))];
  for(const m in MIXC)O2ALL[+m].forEach((n,j)=>{MIXBACK[n]=MIXC[m].map(c=>O2ALL[c][j])});
  GRADES.forEach(g=>{g[1]=O2ALL[g[1]][O2ALL[g[1]].length-1]});PLACE_LO=O2N[PLACE_LO];PLACE_FLOOR=O2N[PLACE_FLOOR]}
-const WHEN=i=>{const o=N2O[i];return WHEN0(o>=31+ST3_D?o-ST3_D:o>30?30:o)};
+const WHEN=i=>{const o=N2O[i],e=SUB_AT+SUB.length;return WHEN0(o>=e?o-ST3_D-D2:o===e-1?31:o>=SUB_AT?(o<SUB_AT+3?33:36):o>30?30:o)};
 const CLEAR_STREAK=8;
 const SET=10,CLEAR_MIN=8;
 
@@ -736,7 +751,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/15a';
+const VER='12/15b';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -1307,8 +1322,9 @@ const lvRemain=()=>P.lvup?P.lvup.facts.reduce((n,f)=>n+Math.max(0,LVUP_NEED-(P.l
 /* ふくしゅう: 1つ前〜3つ前の レベルから 3割（苦手は 4倍） */
 /* ふくしゅうは 出さない（たし算は つぎの レベルでも 数と 量に ふれつづけるので。九九ラボとの ちがい） */
 function reviewPool(){return [];const r=[];for(let i=Math.max(0,P.stage-3);i<P.stage;i++)STAGES[i].facts.forEach(k=>r.push([i,k]));return r}
+let ZERO_NOW=false,ZSLOT={st:-1,at:0};
 function pick(){
-  CURSEED=null;
+  CURSEED=null;ZERO_NOW=false;
   if(P.screen&&(!P.screen.list||!P.screen.list.length||P.screen.list.some(x=>!STAGES[x[0]])))delete P.screen;
   if(P.screen){MODE='screen';isReview=false;NS=P.screen.list[P.screen.i][0];return P.screen.list[P.screen.i][1]}
   if(P.fix&&P.fix.length){MODE='fix';isReview=false;NS=P.fix[0][0];return P.fix[0][1]}
@@ -1318,6 +1334,9 @@ function pick(){
   MODE='normal';
   if(PAIR&&PAIR.stage===P.stage){isReview=false;NS=P.stage;return PAIR.key}
   PAIR=null;
+  /* 12/15 ボス: こたえが 0 の 問題は 8もんの ちょうせんで かならず 1かいだけ（何もんめかは ランダム） */
+  {const S_=STAGES[P.stage];if(S_&&S_.zero){const i=setRes.length%CLEAR_STREAK;if(i===0||ZSLOT.st!==P.stage)ZSLOT={st:P.stage,at:rint(0,CLEAR_STREAK-1)};
+    if(i===ZSLOT.at){isReview=false;NS=P.stage;ZERO_NOW=true;const zs=S_.isZero?S_.facts.filter(S_.isZero):S_.facts;return choice(zs)}}}
   const rp=reviewPool();
   if(rp.length&&Math.random()<0.3){isReview=true;
     const w=rp.map(([i,k])=>P.weak[i+':'+k]?4:1);let r=Math.random()*w.reduce((x,y)=>x+y,0);
@@ -1739,10 +1758,10 @@ function genMix(k){let a,b,op;
 /* ===================== 新方針（11/22）: 教える／なれる／ためす。計算の しかたは おしえない ===================== */
 /* ---- 問題の 山: その レベルで 出る 問題を ぜんぶ 1まいずつ 入れて まぜる（同じ 問題が つづかない・かたよらない） ---- */
 function seeded(seed,fn){const R=Math.random;let t=seed>>>0;Math.random=()=>{t=(t+0x6D2B79F5)>>>0;let r=Math.imul(t^t>>>15,1|t);r^=r+Math.imul(r^r>>>7,61|r);return((r^r>>>14)>>>0)/4294967296};try{return fn()}finally{Math.random=R}}
-function buildDeck(st){const S=STAGES[st],seen=new Map(),ns=NS,pr=PAIR;NS=st;
-  for(const k of S.facts)for(let i=1;i<=120;i++){const seed=i*7919+st*104729+String(k).length;let q;try{q=seeded(seed,()=>S.gen(k))}catch(e){continue}
+function buildDeck(st){const S=STAGES[st],seen=new Map(),ns=NS,pr=PAIR,z0=ZERO_NOW;NS=st;ZERO_NOW=false;
+  for(const k of S.facts.filter(k=>!(S.isZero&&S.isZero(k))))for(let i=1;i<=120;i++){const seed=i*7919+st*104729+String(k).length;let q;try{q=seeded(seed,()=>S.gen(k))}catch(e){continue}
     const id=String(q.mq)+'|'+String(q.title);if(!seen.has(id))seen.set(id,{k,seed,id})}
-  NS=ns;PAIR=pr;return shuffle([...seen.values()])}
+  NS=ns;PAIR=pr;ZERO_NOW=z0;return shuffle([...seen.values()])}
 let CURSEED=null,LASTID=null;
 /* ===================== 3けた（いたの せかい）11/23 ボス「２桁とばして３桁で完結」 =====================
    タイルは いた（100）・ぼう（10）・ばら（1）。いたは 5まいで 1だん、ぼう・ばらも 5で すきま */
@@ -2005,7 +2024,7 @@ function lineFill(n){const h=10-n;let W=null,blk=null,line=null,pos=-1;
     [...line.children].forEach((c,i)=>{if(!(i>=pos&&i<pos+n))c.classList.add('gap')});rd(`${n} と ${h} で 10`)};
   return Object.assign(one(h,`${n} と ${h} で 10`),{title:'タイルは あと いくつで 10？',row3:true,fields:[{pre:'',ans:n},{pre:'と',ans:h}],onActive,draw,flash:false,after,reveal:after,how:`${n}はあと□で10・かず入力`})}
 /* ---- Lv13 のこりは: さいしょから タイル。おすと きえる（5の かたまりは まとめて きえる）。きえた ところを おすと もどる ---- */
-function tapLeft(a){const b=Math.random()<.1?a:rint(1,a-1),r_=a-b;
+function tapLeft(a){const b=ZERO_NOW?a:rint(1,a-1),r_=a-b;
   /* とる数が 5いじょうの ときだけ、そろった 5の かたまりは まとめて きえる。けした タイルは うすい 色で のこる（もう いちど おすと もどる）。リセットで ぜんぶ もとどおり */
   const draw=()=>{const w=ldScene();const row=rowEl(a);row.classList.add('tapl');w.appendChild(row);
     row.querySelectorAll('.tc').forEach((c,k)=>{if(k<a)c.classList.add('own');c.onclick=()=>{if(phase!=='input'||!c.classList.contains('own'))return;if(vals[0]!==String(a))return;Q.moves=(Q.moves||0)+1;
@@ -2015,10 +2034,11 @@ function tapLeft(a){const b=Math.random()<.1?a:rint(1,a-1),r_=a-b;
     onActive(active||0)};
   /* 11/27 0:03 ボス「73いる（少しの解説か分かりやすさ必要）」: はじめの 数 → とった 数 → のこり。1らんずつ 何を するかを 下に 出す。はじめの 数を 入れる までは タイルは きえない */
   const onActive=i=>rd(i===0?'① はじめの タイルは いくつ？':i===1?`② タイルを ${b}こ おして けそう。けした 数は？`:'③ のこった タイルは いくつ？');
-  const after=async()=>{if(!F().querySelector('.tapl'))draw();const rs=F().querySelector('.tlreset');if(rs)rs.remove();rd(`${a} − ${b} ＝ ${r_}`)};
-  return Object.assign(one(r_,`${a} − ${b} ＝ ${r_}`),{title:`${B(b)} こ とると のこりは？`,row3:true,fields:[{pre:'',ans:a},{pre:'−',ans:b},{pre:'＝',ans:r_}],onActive,draw,flash:false,after,reveal:after,how:`${a}−${b}（のこりは）・かず入力`})}
+  /* 12/15 ボス: 「−」の 記号は まだ 出さない（ひきざん A から） */
+  const after=async()=>{if(!F().querySelector('.tapl'))draw();const rs=F().querySelector('.tlreset');if(rs)rs.remove();rd(`${a}こ から ${b}こ とると のこりは ${r_}`)};
+  return Object.assign(one(r_,`${a}こ から ${b}こ とると のこりは ${r_}`),{title:`${B(b)} こ とると のこりは？`,row3:true,fields:[{pre:'',ans:a},{pre:'から',ans:b},{pre:'とると',ans:r_}],onActive,draw,flash:false,after,reveal:after,how:`${a}−${b}（のこりは）・かず入力`})}
 /* ---- Lv14 ちがいは: 上に a、下に b。下の だんを おすと 左よせ・右よせ ---- */
-function diffToggle(a,noTiles){const b=Math.random()<.1?a:rint(1,a-1),d=a-b;let side='L';
+function diffToggle(a,noTiles){const b=ZERO_NOW?a:rint(1,a-1),d=a-b;let side='L';
   const lowOn=k=>side==='L'?k<b:(k>=a-b&&k<a);
   const mkLow=()=>{const r=el('div','trow lrow dlow');for(let g=0;g<2;g++){const gw=el('div','g5w');for(let i=0;i<5;i++){const k=g*5+i;gw.appendChild(el('span','tc '+(lowOn(k)?'b':'v')))}r.appendChild(gw)}
     r.onclick=()=>{if(phase!=='input'&&!Q.done)return;if(!Q.done&&Q.lockMv&&Q.lockMv())return;side=side==='L'?'R':'L';Q.moves=(Q.moves||0)+1;r.replaceWith(mkLow());if(Q.done)hl()};return r};
@@ -2026,10 +2046,21 @@ function diffToggle(a,noTiles){const b=Math.random()<.1?a:rint(1,a-1),d=a-b;let 
   const draw=()=>{const w=ldScene();w.appendChild(rowEl(a));w.appendChild(mkLow());rd('下の だんを おすと 左よせ・右よせ')};
   const after=async()=>{if(!F().querySelector('.dlow'))draw();Q.done=true;hl();rd(`${a} と ${b} の ちがいは ${d}`)};
   /* 11/23 ボス: さいしょから タイルを 出す（ことばだけの 2びょうは やめた） */
-  const q_=Object.assign(one(d,`${a} と ${b} の ちがいは ${d}`),{title:`${B(a)} と ${B(b)}、ちがいは？`,flash:false,...(noTiles?{draw:null,after:null,reveal:null}:{draw,after,reveal:after}), /* Lv17（テスト）は タイル なし（11/23 ボス） */how:`${a}と${b}のちがい`});return noTiles?q_:teiRows(q_,a,b,'と')}
+  const q_=Object.assign(one(d,`${a} と ${b} の ちがいは ${d}`),{title:`${B(a)} と ${B(b)}、ちがいは？`,flash:false,...(noTiles?{draw:null,after:null,reveal:null}:{draw,after,reveal:after}), /* Lv17（テスト）は タイル なし（11/23 ボス） */how:`${a}と${b}のちがい`});if(noTiles)return q_;const tq=teiRows(q_,a,b,'と');tq.fields[2].pre='の ちがいは';tq.title='うえと したの タイルの ちがいは？';return tq}   /* 12/15 ボス: 「＝」の 記号も 出さない */
 const DIFF_T1=2000;
 /* ---- Lv15 ひきざん（式だけ） ---- */
 function genLeftEq(a){const b=Math.random()<.1?a:rint(1,a-1),r_=a-b;
+  return Object.assign(one(r_,`${a} − ${b} ＝ ${r_}`),{title:`${B(a)} − ${B(b)}`,flash:false,draw:null,after:null,reveal:null,how:`${a}−${b}（式だけ）`})}
+/* ---- ことば たす・ひく（12/15 ボス）: とったら・ちがい・あわせたら・たしたら。タイル なし、こたえ だけ。0に なる のは ひく ほうだけ ---- */
+function genWords(k){if(ZERO_NOW&&(k==='あわせ'||k==='たす'))k=Math.random()<.5?'とる':'ちがい';
+  if(k==='とる'||k==='ちがい'){const a=rint(6,10),b=ZERO_NOW?a:rint(1,a-1),r_=a-b;
+    const t=k==='とる'?`${B(a)}こ から ${B(b)}こ とったら のこりは？`:`${B(a)}こ と ${B(b)}こ の ちがいは？`,m=k==='とる'?`${a}こ から ${b}こ とったら のこりは ${r_}`:`${a}こ と ${b}こ の ちがいは ${r_}`;
+    return Object.assign(one(r_,m),{title:t,flash:false,draw:null,after:null,reveal:null,how:k==='とる'?`${a}から${b}とったら`:`${a}と${b}のちがい`})}
+  const T=rint(6,10),a=rint(1,T-1),b=T-a;
+  const t=k==='あわせ'?`${B(a)}こ と ${B(b)}こ を あわせたら？`:`${B(a)}こ に ${B(b)}こ たしたら？`,m=k==='あわせ'?`${a}こ と ${b}こ を あわせたら ${T}`:`${a}こ に ${b}こ たしたら ${T}`;
+  return Object.assign(one(T,m),{title:t,flash:false,draw:null,after:null,reveal:null,how:k==='あわせ'?`${a}と${b}をあわせたら`:`${a}に${b}たしたら`})}
+/* ---- ひきざん A・B・C（12/15 ボス）: key は 'a-b'。ここで はじめて「−」の 式 ---- */
+function genSubEq(k){const [a,b]=String(k).split('-').map(Number),r_=a-b;
   return Object.assign(one(r_,`${a} − ${b} ＝ ${r_}`),{title:`${B(a)} − ${B(b)}`,flash:false,draw:null,after:null,reveal:null,how:`${a}−${b}（式だけ）`})}
 /* ---- たしかめテスト（Lv6・Lv8 で つまずいたとき）: Lv3〜5 から 2もんずつ。できなかった ところへ もどって れんしゅう ---- */
 const SCREEN_ST=[2,3,4];
@@ -2090,7 +2121,7 @@ function finishScreen(pass){const S=P.screen;
   if(weak!=null){P.stage=weak;save();overlay('たしかめテスト おわり',`Lv.${weak+1}「${esc(STAGES[weak].name)}」で れんしゅう しよう。<br>ここが すらすら できると、タイルを うごかすのも らくに なるよ`,'fix',()=>start(),'すすむ');return}
   P.stage=S.from;save();overlay('たしかめテスト おわり',`Lv.3〜5 は だいじょうぶ！<br>Lv.${S.from+1} で、タイルを うごかして ためして みよう`,'fix',()=>start(),'すすむ')}
 /* ---- レベルの ならびが かわった（11/22: Lv15「ひきざん（式だけ）」を 入れて うしろへ 1つ ずらす）ときの きろくの 引っこし ---- */
-function migrateLayout(){if((P.lay||1)>=17)return;if((P.lay||1)===16){migrateLay17();return}if((P.lay||1)===15){migrateLay16();return}if((P.lay||1)===14){migrateLay15();return}if((P.lay||1)===13){migrateLay14();return}if((P.lay||1)===12){migrateLay13();return}if((P.lay||1)===11){migrateLay12();return}if((P.lay||1)===10){migrateLay11();return}if((P.lay||1)===9){migrateLay10();return}if((P.lay||1)===8){migrateLay9();return}if((P.lay||1)===7){migrateLay8();return}if((P.lay||1)===6){migrateLay7();return}if((P.lay||1)===5){migrateLay6();return}if((P.lay||1)===4){migrateLay5();return}if((P.lay||1)===3){migrateLay4();return}if((P.lay||1)===2){migrateLay3();return}const S=14,sh=i=>i>=S?i+1:i;
+function migrateLayout(){if((P.lay||1)>=18)return;if((P.lay||1)===17){migrateLay18();return}if((P.lay||1)===16){migrateLay17();return}if((P.lay||1)===15){migrateLay16();return}if((P.lay||1)===14){migrateLay15();return}if((P.lay||1)===13){migrateLay14();return}if((P.lay||1)===12){migrateLay13();return}if((P.lay||1)===11){migrateLay12();return}if((P.lay||1)===10){migrateLay11();return}if((P.lay||1)===9){migrateLay10();return}if((P.lay||1)===8){migrateLay9();return}if((P.lay||1)===7){migrateLay8();return}if((P.lay||1)===6){migrateLay7();return}if((P.lay||1)===5){migrateLay6();return}if((P.lay||1)===4){migrateLay5();return}if((P.lay||1)===3){migrateLay4();return}if((P.lay||1)===2){migrateLay3();return}const S=14,sh=i=>i>=S?i+1:i;
   P.stage=sh(P.stage);P.cleared=(P.cleared||[]).map(sh);
   const mv=(o,sep)=>{if(!o)return o;const r={};for(const [k,v] of Object.entries(o)){const j=k.indexOf(sep);if(j>0&&/^\d+$/.test(k.slice(0,j)))r[sh(+k.slice(0,j))+k.slice(j)]=v;else r[k]=v}return r};
   P.sp=mv(P.sp,':');P.weak=mv(P.weak,':');P.seen=mv(P.seen,'-');
@@ -2217,7 +2248,7 @@ function migrateLay17(){const T=[15,23,37,51],f=i=>i+2*T.filter(t=>i>t).length;
   if(P.tei){const r={};for(const [k,v] of Object.entries(P.tei))r[f(+k)]=f(v);P.tei=r}
   if(P.teiTo!=null)P.teiTo=f(P.teiTo);delete P.teiQ;if(P.mixBack){P.mixBack.to=f(P.mixBack.to);P.mixBack.list=P.mixBack.list.map(f)}
   if(P.dartFrom!=null)P.dartFrom=f(P.dartFrom);if(P.placed&&P.placed.start!=null)P.placed.start=f(P.placed.start);
-  if(P.screen&&P.screen.mode!=='place')delete P.screen;delete P.fix;delete P.fixTotal;if(P.lvup)P.lvup.to=f(P.lvup.to);P.lay=17}
+  if(P.screen&&P.screen.mode!=='place')delete P.screen;delete P.fix;delete P.fixTotal;if(P.lvup)P.lvup.to=f(P.lvup.to);P.lay=17;migrateLay18()}
 
 /* ===== 1もんの ながれ =====
    スタート → タイルを 一瞬 見せて かくす → テンキーで こたえ（ちがう 数字は 入らない。1回 0.1びょう たす）→ ぜんぶ 入ったら すぐ はんてい
@@ -2381,8 +2412,18 @@ function failOut(judged){
   $('#padwrap').after(fb);fitScreen();
   const tk=qToken,drill=drillOf();setTimeout(()=>{if(tk!==qToken)return;if(drill){tileDrill(drill[0],drill[1],()=>{if(tk!==qToken)return;const b=$('#again');b.hidden=false;padIntoView();try{b.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}})}const b=$('#again');b.hidden=drillOn;padIntoView();try{b.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}b.onclick=()=>{const st=fb._stalled,tw=fb._twin,bk=fb._back;fb.remove();setRes=[];if(fb._mix){const from=P.stage,L=fb._mix;P.stall[from]=0;if(P.sbest)delete P.sbest[from];P.best=P.best||{};P.best[from]=0;P.mixBack={to:from,list:L,i:0};if(fb._tq)P.teiQ={st:L[0],k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=L[0];P.streak=P.streak||{};P.streak[L[0]]=0;save();logAnswer({ev:'mixback',lv:from+1,st:from,to:L[0],at:Date.now()});ARMED=false;start();return}if(bk!=null){const from=P.stage;P.stall[from]=0;if(P.sbest)delete P.sbest[from];P.best=P.best||{};P.best[from]=0;P.tei=P.tei||{};delete P.tei[from];P.tei[bk]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:bk,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=bk;P.streak=P.streak||{};P.streak[bk]=0;save();logAnswer({ev:'back',lv:from+1,st:from,to:bk,at:Date.now()});ARMED=false;start();return}if(tw!=null){const from=P.stage;P.tei=P.tei||{};P.tei[tw]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:tw,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=tw;P.streak=P.streak||{};P.streak[tw]=0;save();logAnswer({ev:'tei-on',lv:from+1,st:from,to:tw,at:Date.now()});ARMED=false;start();return}if(st){P.stall[P.stage]=0;logAnswer({ev:'rescue-start',lv:P.stage+1,st:P.stage,at:Date.now()});startRescue('rescue',basesOf(P.stage));start();return}ARMED=true;start()}},lost?700+lost*110:300)}
 /* 1もんごとの きろく。手もとは 300もんまで、クラウドの ログ（tashihiki_users/{鍵}/log/{日}）には ぜんぶ のこす（11/23 ボス） */
+/* 12/15 ボス: ひきざんの 段を 組みかえ（Lv80〜92 → のこりは・ちがいは・ことば・ひきざん A〜ABC・10の なかま）。前の 番号（0はじまり）→ 新しい 番号 */
+function migrateLay18(){const ix=n=>STAGES.findIndex(s=>s.name===n),D=STAGES.length-164,nl=ix('のこりは'),nc=ix('ちがいは'),na=ix('ひきざん A（5までから ひく）');
+  const f=i=>i==null?i:i<79?i:i<=83?nl:i<=87?nc:i<=91?na:i+D,old=P.stage;
+  P.stage=f(P.stage);P.cleared=[...new Set((P.cleared||[]).map(f))].filter(i=>i<P.stage||old>=92);if(old>=79)for(let i=79;i<P.stage;i++)if(!P.cleared.includes(i))P.cleared.push(i);
+  const mv=(o,sep)=>{if(!o)return o;const r={};for(const [k,v] of Object.entries(o)){const j=sep?k.indexOf(sep):k.length;if(j>0&&/^\d+$/.test(k.slice(0,j))){const n=+k.slice(0,j);if(n>=79&&n<=91)continue;r[f(n)+k.slice(j)]=v}else r[k]=v}return r};
+  P.sp=mv(P.sp,':');P.weak=mv(P.weak,':');P.seen=mv(P.seen,'-');P.rec=mv(P.rec,'');P.streak=mv(P.streak,'');P.best=mv(P.best,'');P.fails=mv(P.fails,'');P.aid=mv(P.aid,'');P.cf=mv(P.cf,'');P.stall=mv(P.stall,'');P.sbest=mv(P.sbest,'');
+  if(P.tei){const r={};for(const [k,v] of Object.entries(P.tei))r[f(+k)]=f(v);P.tei=r}
+  if(P.teiTo!=null)P.teiTo=f(P.teiTo);delete P.teiQ;if(P.mixBack){P.mixBack.to=f(P.mixBack.to);P.mixBack.list=P.mixBack.list.map(f)}
+  if(P.dartFrom!=null)P.dartFrom=f(P.dartFrom);if(P.placed&&P.placed.start!=null)P.placed.start=f(P.placed.start);
+  if(P.screen&&P.screen.mode!=='place')delete P.screen;delete P.fix;delete P.fixTotal;if(P.lvup)P.lvup.to=f(P.lvup.to);P.lay=18}
 /* 12/15 ボス: 新しい 単元の 最初の レベルは 停滞しても 前の 単元へ もどさない（その レベルに のこり、停滞の 回数だけ 0に） */
-const NOBACK_NAMES=['10の なかま','のこりは','ちがいは','10と いくつ（じかん①）','くりあがり①','くりさがり','3けたの かず①','3けたの たしざん','3けたの ひきざん','くりあがり（タイル）'];
+const NOBACK_NAMES=['10の なかま','のこりは','ちがいは','ひきざん A（5までから ひく）','くりあがり①','くりさがり','3けたの かず①','3けたの たしざん','3けたの ひきざん','くりあがり（タイル）'];
 function histPush(e){P.lastPlay=Date.now();P.hist.push(e);if(P.hist.length>300)P.hist=P.hist.slice(-300);
   const s=STAGES[NS]||{};if(Q&&Q.hints)e.hn=Q.hints;logAnswer({...e,st:NS,k:s.kind||'',lim:s.kind==='nare'?+limOf().toFixed(2):0,sk:streakOf()})}
 function judge(){
@@ -2625,7 +2666,7 @@ function showKiroku(st,from){
 const DBG={next:null,mode:null,h:null};
 if(DEBUG){
   const _pick=pick;pick=function(){if(DBG.next!=null){const v=DBG.next;DBG.next=null;CURSEED=null;isReview=false;NS=P.stage;PAIR=null;return cur().facts.find(f=>String(f)===v)??v}return _pick()};
-  window.__T={get Q(){return Q},showResult:()=>showResult(),buildDeck:i=>buildDeck(i),get phase(){return phase},get P(){return P},get setRes(){return setRes},answer:v=>answer(v),start:()=>start(),get STAGES(){return STAGES},sessEnd:i=>sessEnd(i),dayChart:(u,l)=>dayChart(u,l),flushLog:()=>flushLog(),logReport:u=>logReport(u),setCloud:(d,t,m)=>{db=d;TOKEN=t;ME=m}};
+  window.__X=()=>({TWIN,BACK,BASE,MIXBACK,GRADES,PLACE_LO,PLACE_FLOOR,WHEN});window.__T={get Q(){return Q},showResult:()=>showResult(),buildDeck:i=>buildDeck(i),get phase(){return phase},get P(){return P},get setRes(){return setRes},answer:v=>answer(v),start:()=>start(),get STAGES(){return STAGES},sessEnd:i=>sessEnd(i),dayChart:(u,l)=>dayChart(u,l),flushLog:()=>flushLog(),logReport:u=>logReport(u),setCloud:(d,t,m)=>{db=d;TOKEN=t;ME=m}};
   const st=document.createElement('style');st.textContent=`
   #dbgBtn{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:50;font-family:var(--font-display);font-weight:900;border:none;border-radius:999px;padding:10px 16px;background:var(--ink);color:var(--paper);box-shadow:0 4px 12px rgba(0,0,0,.2);cursor:pointer}
   #dbg{position:fixed;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:50;max-width:520px;margin-left:auto;max-height:70vh;overflow:auto;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:16px;padding:12px 14px;font-size:.85rem;box-shadow:0 8px 24px rgba(0,0,0,.25)}

@@ -460,11 +460,12 @@ table.krec{width:100%;border-collapse:collapse;font-size:.9rem}table.krec th,tab
 .ansfield.ansshow,.ansshow{color:#d9534f!important;border-color:#d9534f!important}
 .tc.v{visibility:hidden}.dlow .g5w{border-color:transparent}.dlow{cursor:pointer}
 .tapl .tc.own{cursor:pointer;touch-action:manipulation}.tapl .tc{transition:background .25s,opacity .25s}.tapl .tc.gone2{background:#f6b8b8;opacity:1}.tlreset{margin-top:10px}
-.tscene.lnscene{--ts:clamp(24px,min(6.6vw,5vh),52px);--lg:calc(var(--ts)*.14);position:relative;flex-direction:column;align-items:center;gap:12px;width:100%;padding:6px 0 22px}
+.tscene.lnscene{--ts:clamp(22px,min(6.2vw,5vh),50px);--lg:calc(var(--ts)*.14);--l5g:calc(var(--ts)*.45);position:relative;flex-direction:column;align-items:center;gap:12px;width:100%;padding:6px 0 22px}
 .lnpool{height:calc(var(--ts)*1.6);width:90%;border:2px dashed var(--line);border-radius:14px}
 .lnline{display:flex;gap:var(--lg);padding-bottom:calc(var(--ts)*.7);border-bottom:4px solid var(--ink);position:relative}
 .lnslot{position:relative;width:var(--ts);height:var(--ts);border-radius:25%;border:2px dashed var(--line);transition:background .3s}
-.lnslot.l5::after{content:"";position:absolute;right:calc(var(--lg)*-.5 - 2px);bottom:calc(var(--ts)*-.7 - 12px);width:4px;height:14px;background:var(--ink)}
+.lnslot.l5{margin-right:var(--l5g)}.lnsp{width:calc(var(--l5g) - var(--lg));flex:none}
+.lnslot.l5::after{content:"";position:absolute;right:calc((var(--lg) + var(--l5g))*-.5 - 2px);bottom:calc(var(--ts)*-.7 - 12px);width:4px;height:14px;background:var(--ink)}
 .lnslot.gap{background:var(--five);border-color:var(--five)}
 .lnno{position:absolute;left:50%;bottom:calc(var(--ts)*-.72);transform:translateX(-50%);font-family:var(--font-display);font-weight:900;font-size:calc(var(--ts)*.42);color:var(--ink-soft,#777)}
 .lnslot.l5 .lnno,.lnslot:last-child .lnno{color:var(--ink);font-size:calc(var(--ts)*.5)}
@@ -735,7 +736,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/14c';
+const VER='12/15a';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -1985,8 +1986,10 @@ function sideBag(T,lo,hi,hlo,hhi){lo=Math.max(1,T-hhi,lo);hi=Math.min(hi,T-hlo);
 /* ---- Lv13 10の なかま: 下の マスを おすと n この かたまりが そこへ（どこに おいても よい）。あいた ところが こたえ ---- */
 function lineFill(n){const h=10-n;let W=null,blk=null,line=null,pos=-1;
   const geo=()=>{const s0=line.children[0],s1=line.children[1],wr=W.getBoundingClientRect(),r0=s0.getBoundingClientRect();return {x0:r0.left-wr.left,y0:r0.top-wr.top,step:s1.getBoundingClientRect().left-r0.left}};
-  const home=()=>{const wr=W.getBoundingClientRect(),pr=W.querySelector('.lnpool').getBoundingClientRect();blk.style.left=(pr.left-wr.left+(pr.width-blk.offsetWidth)/2)+'px';blk.style.top=(pr.top-wr.top+(pr.height-blk.offsetHeight)/2)+'px';pos=-1;mark()};
-  const snap=s=>{const g=geo();pos=Math.max(0,Math.min(10-n,s));blk.style.left=(g.x0+pos*g.step)+'px';blk.style.top=g.y0+'px';mark()};
+  const home=()=>{sp(5);const wr=W.getBoundingClientRect(),pr=W.querySelector('.lnpool').getBoundingClientRect();blk.style.left=(pr.left-wr.left+(pr.width-blk.offsetWidth)/2)+'px';blk.style.top=(pr.top-wr.top+(pr.height-blk.offsetHeight)/2)+'px';pos=-1;mark()};
+  /* 12/15 ボス: 5で くぎる。マスは 5｜5、タイルの かたまりも 5を こえる ところに すきまを 入れる */
+  const sp=k=>{blk.querySelectorAll('.lnsp').forEach(x=>x.remove());if(k>0&&k<n)blk.children[k-1].after(el('span','lnsp'))};
+  const snap=s=>{pos=Math.max(0,Math.min(10-n,s));sp(5-pos);const wr=W.getBoundingClientRect(),r=line.children[pos].getBoundingClientRect();blk.style.left=(r.left-wr.left)+'px';blk.style.top=(r.top-wr.top)+'px';mark()};
   const mark=()=>{[...line.children].forEach((c,i)=>c.classList.toggle('on',pos>=0&&i>=pos&&i<pos+n))};
   const draw=()=>{const f=F();f.innerHTML='';W=el('div','tscene lnscene');const pool=el('div','lnpool');line=el('div','lnline');
     for(let i=0;i<10;i++){const s=el('div','lnslot'+(i===4?' l5':''));const lb=el('span','lnno');lb.textContent=i+1;s.appendChild(lb);line.appendChild(s)}
@@ -2368,7 +2371,7 @@ function failOut(judged){
   const hadTwin=TWIN[P.stage]!=null,twin=null,stalled=false;
   let backTo=null;
   const mixL=MIXBACK[P.stage];let mixGo=false;
-  if(MODE==='normal'&&P.stage>0){P.stall=P.stall||{};const grew=SETMAX>((P.sbest||{})[P.stage]||0);P.sbest=P.sbest||{};if(grew)P.sbest[P.stage]=SETMAX;P.stall[P.stage]=grew?0:(P.stall[P.stage]||0)+1;if(P.stall[P.stage]>=STALL_N){if(mixL)mixGo=true;else backTo=P.stage-1}save()}
+  if(MODE==='normal'&&P.stage>0){P.stall=P.stall||{};const grew=SETMAX>((P.sbest||{})[P.stage]||0);P.sbest=P.sbest||{};if(grew)P.sbest[P.stage]=SETMAX;P.stall[P.stage]=grew?0:(P.stall[P.stage]||0)+1;if(P.stall[P.stage]>=STALL_N){if(mixL)mixGo=true;else if(NOBACK_NAMES.includes(STAGES[P.stage].name))P.stall[P.stage]=0;else backTo=P.stage-1}save()}
   fb._stalled=stalled;
   if(backTo!=null){fb._back=backTo;fb._tq=NS===P.stage&&STAGES[backTo].facts.map(String).includes(String(N))?{k:N,seed:CURSEED}:null;fb.querySelector('#again').textContent=`Lv.${backTo+1} へ もどる`;fb.querySelector('#again').insertAdjacentHTML('beforebegin',`<div class="stallmsg">さいこうきろくが ${STALL_N}かい のびて いないよ。<br>1つ 前の Lv.${backTo+1}「${esc(STAGES[backTo].name)}」から もういちど やって こよう</div>`)}
   if(mixGo){fb._mix=mixL;fb._tq=NS===P.stage&&STAGES[mixL[0]].facts.map(String).includes(String(N))?{k:N,seed:CURSEED}:null;fb.querySelector('#again').textContent=`Lv.${mixL[0]+1} へ もどる`;fb.querySelector('#again').insertAdjacentHTML('beforebegin',`<div class="stallmsg">さいこうきろくが ${STALL_N}かい のびて いないよ。<br>${mixL.map(x=>'Lv.'+(x+1)).join('・')} を クリアしたら、ここ（Lv.${P.stage+1}）に もどるよ</div>`)}
@@ -2378,6 +2381,8 @@ function failOut(judged){
   $('#padwrap').after(fb);fitScreen();
   const tk=qToken,drill=drillOf();setTimeout(()=>{if(tk!==qToken)return;if(drill){tileDrill(drill[0],drill[1],()=>{if(tk!==qToken)return;const b=$('#again');b.hidden=false;padIntoView();try{b.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}})}const b=$('#again');b.hidden=drillOn;padIntoView();try{b.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}b.onclick=()=>{const st=fb._stalled,tw=fb._twin,bk=fb._back;fb.remove();setRes=[];if(fb._mix){const from=P.stage,L=fb._mix;P.stall[from]=0;if(P.sbest)delete P.sbest[from];P.best=P.best||{};P.best[from]=0;P.mixBack={to:from,list:L,i:0};if(fb._tq)P.teiQ={st:L[0],k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=L[0];P.streak=P.streak||{};P.streak[L[0]]=0;save();logAnswer({ev:'mixback',lv:from+1,st:from,to:L[0],at:Date.now()});ARMED=false;start();return}if(bk!=null){const from=P.stage;P.stall[from]=0;if(P.sbest)delete P.sbest[from];P.best=P.best||{};P.best[from]=0;P.tei=P.tei||{};delete P.tei[from];P.tei[bk]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:bk,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=bk;P.streak=P.streak||{};P.streak[bk]=0;save();logAnswer({ev:'back',lv:from+1,st:from,to:bk,at:Date.now()});ARMED=false;start();return}if(tw!=null){const from=P.stage;P.tei=P.tei||{};P.tei[tw]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:tw,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=tw;P.streak=P.streak||{};P.streak[tw]=0;save();logAnswer({ev:'tei-on',lv:from+1,st:from,to:tw,at:Date.now()});ARMED=false;start();return}if(st){P.stall[P.stage]=0;logAnswer({ev:'rescue-start',lv:P.stage+1,st:P.stage,at:Date.now()});startRescue('rescue',basesOf(P.stage));start();return}ARMED=true;start()}},lost?700+lost*110:300)}
 /* 1もんごとの きろく。手もとは 300もんまで、クラウドの ログ（tashihiki_users/{鍵}/log/{日}）には ぜんぶ のこす（11/23 ボス） */
+/* 12/15 ボス: 新しい 単元の 最初の レベルは 停滞しても 前の 単元へ もどさない（その レベルに のこり、停滞の 回数だけ 0に） */
+const NOBACK_NAMES=['10の なかま','のこりは','ちがいは','10と いくつ（じかん①）','くりあがり①','くりさがり','3けたの かず①','3けたの たしざん','3けたの ひきざん','くりあがり（タイル）'];
 function histPush(e){P.lastPlay=Date.now();P.hist.push(e);if(P.hist.length>300)P.hist=P.hist.slice(-300);
   const s=STAGES[NS]||{};if(Q&&Q.hints)e.hn=Q.hints;logAnswer({...e,st:NS,k:s.kind||'',lim:s.kind==='nare'?+limOf().toFixed(2):0,sk:streakOf()})}
 function judge(){

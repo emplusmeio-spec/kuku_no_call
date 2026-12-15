@@ -751,7 +751,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/15b';
+const VER='12/15c';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -1336,7 +1336,7 @@ function pick(){
   PAIR=null;
   /* 12/15 ボス: こたえが 0 の 問題は 8もんの ちょうせんで かならず 1かいだけ（何もんめかは ランダム） */
   {const S_=STAGES[P.stage];if(S_&&S_.zero){const i=setRes.length%CLEAR_STREAK;if(i===0||ZSLOT.st!==P.stage)ZSLOT={st:P.stage,at:rint(0,CLEAR_STREAK-1)};
-    if(i===ZSLOT.at){isReview=false;NS=P.stage;ZERO_NOW=true;const zs=S_.isZero?S_.facts.filter(S_.isZero):S_.facts;return choice(zs)}}}
+    const zs=S_.isZero?S_.facts.filter(S_.isZero):S_.facts;if(i===ZSLOT.at&&zs.length){isReview=false;NS=P.stage;ZERO_NOW=true;return choice(zs)}}}   /* B（こたえ 5いじょう）は 0が ない */
   const rp=reviewPool();
   if(rp.length&&Math.random()<0.3){isReview=true;
     const w=rp.map(([i,k])=>P.weak[i+':'+k]?4:1);let r=Math.random()*w.reduce((x,y)=>x+y,0);

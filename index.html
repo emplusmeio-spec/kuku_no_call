@@ -378,7 +378,7 @@ const SET=10,FLASH=700;
 /* ===== クラウド（Firebase）: URL の ?i=コード がその子。招待は押すたびに新しいコード。先生は ?teacher ===== */
 const FB_CONFIG={apiKey:"AIzaSyCwFcL6Zsizljlu-xjph0cQSWCMhjysOV4",authDomain:"kuku-lab.firebaseapp.com",projectId:"kuku-lab",storageBucket:"kuku-lab.firebasestorage.app",messagingSenderId:"921149180959",appId:"1:921149180959:web:417d63b3338df9d1f7d92a"};
 const TEACHER_EMAIL='terauchi@em-plus.net';
-const VER='12/17c';
+const VER='12/17d';
 const BLOG='https://empmeio.blogspot.com';
 const SITE=location.origin+location.pathname;
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -457,12 +457,13 @@ function registerScreen(code,inv,claimed){
         $('#gateErr').textContent='とうろくに しっぱいしました。電波を たしかめて もういちど。';$('#regBtn').disabled=false;return}
     }
     const root=inv.by==='teacher'?code:(inv.root||code);
-    P=fresh();P.name=nick;
+    P=fresh();P.name=nick;const g0=inv.goal||null,s0=inv.start!=null?+inv.start:0;   /* 12/17d: 先生が 先に きめた はじめ・ゴール */
+    if(s0>0){P.stage=s0;P.cleared=[...Array(s0).keys()]}
     try{
-      await db.collection('users').doc(token).set({nick,code:my,inv:code,root,progress:P,stage:0,seen:0,cleared:0,created:ts,updated:ts});
+      await db.collection('users').doc(token).set({nick,code:my,inv:code,root,progress:P,goal:g0,stage:P.stage,seen:0,cleared:P.cleared.length,created:ts,updated:ts});
       await db.collection('invites').doc(my).set({by:'user',parent:code,root,nick,created:ts}); // みんなの様子 用
     }catch(e){claimed=token;$('#gateErr').textContent='とうろくに しっぱいしました。電波を たしかめて もういちど。';$('#regBtn').disabled=false;return}
-    TOKEN=token;ME={nick,code:my,inv:code,root};CUR=code;setRes=[];
+    TOKEN=token;ME={nick,code:my,inv:code,root,goal:g0};CUR=code;setRes=[];
     save();boardSave();showOnly('play');start();dartsStart();
   };
 }
@@ -606,12 +607,17 @@ async function teacherScreen(){
     <div class="rep"><h3>新しい招待コードを発行（最初の保護者用）</h3><div class="pbar"><input id="tLabel" placeholder="メモ（例: 2年A組 田中さん）" style="flex:1;font-size:1rem"><button class="btn sm" id="tNew">発行</button></div><div id="tNewOut"></div></div>`;
     roots.forEach(r=>{
       html+=`<div class="rep"><h3>${esc(r.label||'（メモなし）')}　<span class="mt" style="font-weight:400;color:var(--muted)">${r.id}　${count(r.id)} 人　${fmt(r.created)}</span></h3><div class="codebox">${kidURL(r.id)}</div><ul class="tree">${node(r.id)}</ul></div>`});
-    html+=`<div class="rep"><h3>一覧（最終利用順）</h3><table class="tt"><tr><th>ニックネーム</th><th>コード</th><th>枝</th><th>ステージ</th><th>いまのステージ・ゴールを きめる</th><th>ぱっと見</th><th>最終</th><th>URL</th></tr>${active.sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0)).map(u=>{const c=codeOf(u);return `<tr><td>${esc(u.nick)}</td><td>${esc(c||'（以前の方式）')}</td><td>${esc(u.root||'')}</td><td>${(u.stage||0)+1}</td><td><span style="font-size:.8rem">いまのステージ</span> <select class="sSel" data-t="${esc(u.id)}" style="font-size:.85rem">${STAGES.map((st,i)=>`<option value="${i}" ${i===(u.stage||0)?'selected':''}>${i+1} ${esc(st.name)}</option>`).join('')}</select><br><span style="font-size:.8rem">ゴール</span> <select class="gSel" data-t="${esc(u.id)}" style="font-size:.85rem"><option value="">なし</option>${STAGES.map((st,i)=>`<option value="${i}" ${u.goal&&u.goal.to===i?'selected':''}>${i+1} ${esc(st.name)}</option>`).join('')}</select> <button class="btn sm gBtn" data-t="${esc(u.id)}">きめる</button></td><td>${u.seen||0}/81</td><td>${fmt(u.updated)}</td><td><button class="btn ghost sm hoBtn" data-u="${esc(urlOf(u))}">コピー</button> <a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="${lineShare(`九九ラボ ${u.nick} さんの URL\n${urlOf(u)}`)}">LINE</a></td></tr>`}).join('')}</table></div>
+    html+=`<div class="rep"><h3>一覧（最終利用順）</h3><table class="tt"><tr><th>ニックネーム</th><th>コード</th><th>枝</th><th>ステージ</th><th>いまのステージ・ゴールを きめる</th><th>ぱっと見</th><th>最終</th><th>URL</th></tr>${active.sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0)).map(u=>{const c=codeOf(u);return `<tr><td>${esc(u.nick)}</td><td>${esc(c||'（以前の方式）')}</td><td>${esc(u.root||'')}</td><td>${(u.stage||0)+1}</td><td><span style="font-size:.8rem">いまのステージ</span> <select class="sSel" data-t="${esc(u.id)}" style="font-size:.85rem">${STAGES.map((st,i)=>`<option value="${i}" ${i===(u.stage||0)?'selected':''}>${i+1} ${esc(st.name)}</option>`).join('')}</select><br><span style="font-size:.8rem">ゴール</span> <select class="gSel" data-t="${esc(u.id)}" style="font-size:.85rem"><option value="">なし</option>${STAGES.map((st,i)=>`<option value="${i}" ${u.goal&&u.goal.to===i?'selected':''}>${i+1} ${esc(st.name)}</option>`).join('')}</select> <button class="btn sm gBtn" data-t="${esc(u.id)}">きめる</button></td><td>${u.seen||0}/81</td><td>${fmt(u.updated)}</td><td><button class="btn ghost sm hoBtn" data-u="${esc(urlOf(u))}">コピー</button> <a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="${lineShare(`九九ラボ ${u.nick} さんの URL\n${urlOf(u)}`)}">LINE</a></td></tr>`}).join('')}${(()=>{const un=invites.filter(i=>i.by==='teacher'&&!i.uid&&!(Array.isArray(i.cands)&&i.cands.length)&&!userOf(i.id));if(!un.length)return '';
+      /* 12/17d ボス: まだ 使って いない URL でも 先に はじめ・ゴールを 決められる（invites.start / invites.goal。登録の とき その子へ うつす） */
+      const opt=(sel,none)=>`<option value="">${none}</option>`+STAGES.map((st,i)=>`<option value="${i}" ${sel===i?'selected':''}>${i+1} ${esc(st.name)}</option>`).join('');
+      return `<tr><th colspan="8" style="text-align:left;padding-top:14px">まだ 使って いない URL（先に 決めて おける）</th></tr>`+un.map(i=>`<tr><td>（未使用）${esc(i.label||'')}</td><td>${esc(i.id)}</td><td colspan="2"></td><td><span style="font-size:.8rem">はじめ</span> <select class="isSel" data-c="${esc(i.id)}" style="font-size:.85rem">${opt(i.start!=null?i.start:null,'1 から')}</select><br><span style="font-size:.8rem">ゴール</span> <select class="igSel" data-c="${esc(i.id)}" style="font-size:.85rem">${opt(i.goal?i.goal.to:null,'なし')}</select> <button class="btn sm igBtn" data-c="${esc(i.id)}">きめる</button></td><td colspan="3"></td></tr>`).join('')})()}</table></div>
     <div class="rep"><h3>発行された招待の記録</h3><table class="tt"><tr><th>コード</th><th>発行した人</th><th>日付</th><th>使った子</th></tr>${invites.filter(i=>i.kind==='issued').sort((a,b)=>(b.created?.seconds||0)-(a.created?.seconds||0)).map(i=>{const u=userOf(i.id);return `<tr><td>${i.id}</td><td>${esc(i.nick||'')}（${esc(i.parent||'')}）</td><td>${fmt(i.created)}</td><td>${u?esc(u.nick):'未使用'}</td></tr>`}).join('')||'<tr><td colspan="4">まだ ありません</td></tr>'}</table></div></div>`;
     T.innerHTML=html+'<div id="kidEdit"></div><div class="rep" id="dtPanel"></div>';
     if(window.DARTS)DARTS.teacherPanel($('#dtPanel'),db).catch(e=>$('#dtPanel').innerHTML=`<p class="err">ダーツを よみこめません（ルールに darts を 追加したか たしかめてください）: ${esc(e.code||e.message)}</p>`);
     $('#tReload').onclick=dashboard;$('#tOut').onclick=()=>fbAuth.signOut();
     document.querySelectorAll('.board tr[data-id] td.nm').forEach(td=>td.onclick=()=>editKid(users.find(u=>u.id===td.parentElement.dataset.id)));
+    document.querySelectorAll('.igBtn').forEach(b=>b.onclick=async()=>{const c=b.dataset.c,g=document.querySelector(`.igSel[data-c="${c}"]`).value,st=document.querySelector(`.isSel[data-c="${c}"]`).value;b.disabled=true;
+      try{await db.collection('invites').doc(c).update({goal:g===''?null:{to:+g,at:Date.now()},start:st===''?null:+st});b.textContent='きめました'}catch(e){b.textContent='失敗: '+(e.code||e.message);b.disabled=false}});
     /* 12/17c: 一覧で いまのステージ（飛び級：それより前は クリア あつかい）と ゴールを いっしょに きめる */
     document.querySelectorAll('.gBtn').forEach(b=>b.onclick=async()=>{const t=b.dataset.t,v=document.querySelector(`.gSel[data-t="${t}"]`).value,sv=+document.querySelector(`.sSel[data-t="${t}"]`).value;b.disabled=true;
       const u=users.find(x=>x.id===t);const g=v===''?null:{to:+v,at:Date.now()};const upd={goal:g};

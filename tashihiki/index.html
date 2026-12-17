@@ -754,7 +754,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/17e';
+const VER='12/17f';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -1700,8 +1700,9 @@ function takeTL(n,m){const r=n-10,ans=n-m;let side=m>=5?'L':'R';
    下の だんを おすと 左ぞろえ → 右を 10に そろえる（減加）→ 右を 右はしに そろえる（減減）→ 左… と かわる ---- */
 /* 12/17 ボス: 下の だんの さいしょの おきかた。5いじょうを ひく ときは 上の 6こめ と 下の 1こめ を あわせる（F）。4いかは 右はし（R） */
 /* 12/17 10:29 ボス: ひかれる数の 一の位が ひく数より 1〜2 小さい ときは 右づめ */
-const kuriF=(n,m)=>m>=5&&!(m-(n-10)>=1&&m-(n-10)<=2);
-function takeToggle(m){const r=rint(1,m-1),n=10+r,ans=n-m,M0=kuriF(10+r,m)?'F':'R',CYC=[M0,...['L','T','R'].filter(x=>x!==M0)];let mode=M0;
+/* 12/17 10:41 ボス: 12−8 など こたえが 5より 小さい ときは 6こめに あわせると はみだす → 10に そろえる（げんか）（T） */
+const kuriM=(n,m)=>m<5||(m-(n-10)>=1&&m-(n-10)<=2)?'R':n-m>=5?'F':'T',kuriF=(n,m)=>kuriM(n,m)==='F';
+function takeToggle(m){const r=rint(1,m-1),n=10+r,ans=n-m,M0=kuriM(10+r,m),CYC=[M0,...['L','T','R'].filter(x=>x!==M0)];let mode=M0;
   const row20=(cl,extra)=>{const rw=el('div','trow lrow'+(extra||''));for(let g=0;g<4;g++){const gw=el('div','g5w');for(let i=0;i<5;i++)gw.appendChild(el('span','tc '+cl(g*5+i)));rw.appendChild(gw)}return rw};
   const lowOn=k=>mode==='F'?(k>=5&&k<5+m):mode==='L'?k<m:mode==='T'?(k>=10-m&&k<10):(k>=n-m&&k<n);
   const say=()=>rd(mode==='F'?'上の 6こめと 下の 1こめを あわせたよ（下の だんを おすと うごくよ）':mode==='L'?'左はしに そろえたよ':mode==='T'?'10の ところに そろえたよ':'右はしに そろえたよ');
@@ -2368,16 +2369,16 @@ function start(){
 let drillOn=false;
 /* 12/17 ボス: くりさがりで まちがえたら 解説アニメを かならず 見せる。タイル登場 → はしを あわせる → ひく分と ひかれる分が いっしょに きえる（0.5びょうずつ） */
 function kuriOf(){if(MODE!=='normal'||!Q||!/^くりさがり/.test(STAGES[NS].name))return null;const m=String(Q.how||'').match(/^(\d+)−(\d+)/);return m?[+m[1],+m[2]]:null}
-function kuriAnim(n,m,done){drillOn=true;document.querySelectorAll('.drill').forEach(x=>x.remove());const ans=n-m,F_=kuriF(n,m),s=F_?5:n-m;
+function kuriAnim(n,m,done){drillOn=true;document.querySelectorAll('.drill').forEach(x=>x.remove());const ans=n-m,MD=kuriM(n,m),F_=MD==='F',s=F_?5:MD==='T'?10-m:n-m;
   const row=(cls,on)=>`<div class="krow">${[0,1,2,3].map(g=>`<div class="kg">${[0,1,2,3,4].map(i=>{const k=g*5+i;return `<i data-k="${k}" class="${on(k)?cls:''}"></i>`}).join('')}</div>`).join('')}</div>`;
   const ov=el('div','drill');ov.innerHTML=`<div class="dbox kbox"><div class="dq">${n} − ${m}</div><div class="dmsg">タイルで 見て みよう</div><div class="kwrap">${row('a',k=>k<n)}${row('b',k=>k<m)}</div><div class="kans"></div><button class="btn" id="drillOk" hidden>わかった！ もどる</button></div>`;
   document.body.appendChild(ov);const T=[...ov.querySelectorAll('.krow')[0].children].flatMap(g=>[...g.children]),L=[...ov.querySelectorAll('.krow')[1].children].flatMap(g=>[...g.children]),msg=ov.querySelector('.dmsg');
   const W=t=>new Promise(r=>setTimeout(r,t));
   (async()=>{ov.querySelector('.kwrap').classList.add('in');await W(1200);
-    msg.textContent=F_?'上の 6こめと 下の 1こめを あわせる':'右はしを あわせる';
+    msg.textContent=F_?'上の 6こめと 下の 1こめを あわせる':MD==='T'?'10の ところに あわせる':'右はしを あわせる';
     L.slice(0,m).forEach((c,i)=>{const dx=L[s+i].getBoundingClientRect().left-c.getBoundingClientRect().left;c.style.transform=`translateX(${dx}px)`});await W(1200);
     msg.textContent='ひく分と ひかれる分が きえる';for(let i=0;i<m;i++){L[i].classList.add('gone');T[s+i].classList.add('gone')}await W(1200);
-    msg.textContent=`のこりは ${ans}`;ov.querySelector('.kans').textContent=F_?`${n} − ${m} ＝ ${ans}（5 と ${ans-5}）`:`${n} − ${m} ＝ ${ans}`;
+    msg.textContent=`のこりは ${ans}`;ov.querySelector('.kans').textContent=F_?`${n} − ${m} ＝ ${ans}（5 と ${ans-5}）`:MD==='T'?`${n} − ${m} ＝ ${ans}（${10-m} と ${n-10}）`:`${n} − ${m} ＝ ${ans}`;
     const b=ov.querySelector('#drillOk');b.hidden=false;b.onclick=()=>{ov.remove();drillOn=false;done&&done()}})()}
 function drillOf(){if(MODE!=='normal'||!Q||!/（式だけ）$/.test(Q.how||''))return null;const m=String(N).match(/^(\d+)\+(\d+)$/);if(!m)return null;const a=+m[1],b=+m[2];
   if(a+b>10||!/たしざん（式だけ|式だけ ミックス/.test(STAGES[P.stage].name))return null;return [a,b]}
@@ -2697,7 +2698,7 @@ function showKiroku(st,from){
 const DBG={next:null,mode:null,h:null};
 if(DEBUG){
   const _pick=pick;pick=function(){if(DBG.next!=null){const v=DBG.next;DBG.next=null;CURSEED=null;isReview=false;NS=P.stage;PAIR=null;return cur().facts.find(f=>String(f)===v)??v}return _pick()};
-  window.__X=()=>({registerScreen,TWIN,BACK,BASE,MIXBACK,GRADES,PLACE_LO,PLACE_FLOOR,WHEN});window.__T={get Q(){return Q},showResult:()=>showResult(),buildDeck:i=>buildDeck(i),get phase(){return phase},get P(){return P},get setRes(){return setRes},answer:v=>answer(v),start:()=>start(),get STAGES(){return STAGES},sessEnd:i=>sessEnd(i),dayChart:(u,l)=>dayChart(u,l),flushLog:()=>flushLog(),logReport:u=>logReport(u),setCloud:(d,t,m)=>{db=d;TOKEN=t;ME=m}};
+  window.__X=()=>({registerScreen,kuriAnim,TWIN,BACK,BASE,MIXBACK,GRADES,PLACE_LO,PLACE_FLOOR,WHEN});window.__T={get Q(){return Q},showResult:()=>showResult(),buildDeck:i=>buildDeck(i),get phase(){return phase},get P(){return P},get setRes(){return setRes},answer:v=>answer(v),start:()=>start(),get STAGES(){return STAGES},sessEnd:i=>sessEnd(i),dayChart:(u,l)=>dayChart(u,l),flushLog:()=>flushLog(),logReport:u=>logReport(u),setCloud:(d,t,m)=>{db=d;TOKEN=t;ME=m}};
   const st=document.createElement('style');st.textContent=`
   #dbgBtn{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:50;font-family:var(--font-display);font-weight:900;border:none;border-radius:999px;padding:10px 16px;background:var(--ink);color:var(--paper);box-shadow:0 4px 12px rgba(0,0,0,.2);cursor:pointer}
   #dbg{position:fixed;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:50;max-width:520px;margin-left:auto;max-height:70vh;overflow:auto;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:16px;padding:12px 14px;font-size:.85rem;box-shadow:0 8px 24px rgba(0,0,0,.25)}

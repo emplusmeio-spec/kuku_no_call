@@ -353,6 +353,8 @@ button:focus-visible{outline:3px solid var(--dot);outline-offset:2px}
 .drill .kwrap{display:flex;flex-direction:column;gap:10px;align-items:flex-start;margin:14px auto;width:max-content;opacity:0;transition:opacity 1s}.drill .kwrap.in{opacity:1}
 .drill .krow{display:flex;gap:10px}.drill .kg{display:flex;gap:3px}.drill .krow i{display:block;width:clamp(14px,3.6vw,24px);height:clamp(14px,3.6vw,24px);border-radius:25%;border:1.5px dashed var(--line);box-sizing:border-box;transition:transform 1s ease,opacity 1s}
 .drill .krow i.a{background:var(--dot,#2f80d0);border-color:transparent}.drill .krow i.b{background:#e8892c;border-color:transparent}.drill .krow i.gone{opacity:0}.drill .krow i.ksep{margin-right:0;box-shadow:4px 0 0 -1px transparent}.drill .kbtns{margin:6px 0}.drill .krow:nth-child(2){cursor:pointer}.drill .kans{font-family:var(--font-display);font-weight:900;font-size:1.6rem;min-height:1.4em}
+.drill .kfield .kc{position:absolute;display:block;border-radius:22%;box-sizing:border-box;transition:opacity 1s}.drill .kc.a{background:var(--dot,#2f80d0)}.drill .kc.b{background:#e8892c}.drill .kc.e{border:1.5px dashed var(--line)}.drill .kc.gone{opacity:0}
+.drill .kfr{position:absolute;box-sizing:border-box;border-radius:7px;pointer-events:none}.drill .kfr.f5{border:2px solid #555}.drill .kfr.f10{border:3px solid #d33}.drill .kfr.mv{pointer-events:auto;cursor:pointer}.drill .kfr.gone{opacity:0;transition:opacity 1s}
 .drill{position:fixed;inset:0;z-index:60;background:rgba(40,30,20,.45);display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
 .drill .dbox{background:var(--paper);border-radius:20px;padding:16px 18px 18px;width:min(96vw,620px);text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.25)}
 .drill .dq{font-family:var(--font-display);font-weight:900;font-size:clamp(34px,8vw,54px)}
@@ -754,7 +756,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/17g';
+const VER='12/17h';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -2374,23 +2376,31 @@ function kuriOf(){if(MODE!=='normal'||!Q||!/^くりさがり/.test(STAGES[NS].na
    登録ずみなら その 場所で 解説アニメ（タイル登場 → そろえる → ひく分と ひかれる分が きえる、1.0びょうずつ） */
 const kuriStops=(n,m)=>{const U=[0,5,10,n],D=[0,m].concat(m>5?[5]:[]),o=new Set();U.forEach(u=>D.forEach(d=>{const x=u-d;if(x>=0&&x<=n-m)o.add(x)}));return [...o].sort((a,b)=>a-b)};
 function kuriAnim(n,m,done){drillOn=true;document.querySelectorAll('.drill').forEach(x=>x.remove());const ans=n-m,key=n+'-'+m;P.kfav=P.kfav||{};const fav=P.kfav[key];
-  const row=(cls,on,sep)=>`<div class="krow">${[0,1,2,3].map(g=>`<div class="kg">${[0,1,2,3,4].map(i=>{const k=g*5+i;return `<i data-k="${k}" class="${on(k)?cls:''}${sep&&sep(k)?' ksep':''}"></i>`}).join('')}</div>`).join('')}</div>`;
-  const ov=el('div','drill');ov.innerHTML=`<div class="dbox kbox"><div class="dq">${n} − ${m}</div><div class="dmsg"></div><div class="kwrap in">${row('a',k=>k<n,k=>k===n-1)}${row('b',k=>k<m,k=>k===4&&m>5)}</div><div class="kans"></div><div class="kbtns"><button class="btn ghost" id="kMove" hidden>ずらす ▶</button> <button class="btn" id="kFav" hidden>★ お気に入り</button></div><button class="btn" id="drillOk" hidden>わかった！ もどる</button></div>`;
-  document.body.appendChild(ov);const T=[...ov.querySelectorAll('.krow')[0].querySelectorAll('i')],L=[...ov.querySelectorAll('.krow')[1].querySelectorAll('i')],msg=ov.querySelector('.dmsg'),W=t=>new Promise(r=>setTimeout(r,t));
-  const BX=L.map(c=>c.getBoundingClientRect().left);   /* 動かす 前の 位置 */
-  const moveTo=(o,sec)=>L.slice(0,m).forEach((c,i)=>{c.style.transition=`transform ${sec}s ease,opacity 1s`;const dx=BX[o+i]-BX[i];c.style.transform=`translateX(${dx}px)`});
-  const anim=async o=>{L.slice(0,m).forEach(c=>{c.style.transition='none';c.style.transform=''});ov.querySelector('.kwrap').classList.remove('in');void ov.offsetWidth;
-    msg.textContent='タイルで 見て みよう';ov.querySelector('.kwrap').classList.add('in');await W(1200);
+  /* 12/17 12:05 ボス: 5と 10の 外枠を 出す。タイルは 同じ 間かくで ならべ、枠は 上に 重ねて かく。下の だん（ひく数）は 5の 枠ごと まとめて 動く */
+  const ov=el('div','drill');ov.innerHTML=`<div class="dbox kbox"><div class="dq">${n} − ${m}</div><div class="dmsg"></div><div class="kfield"></div><div class="kans"></div><div class="kbtns"><button class="btn ghost" id="kMove" hidden>ずらす ▶</button> <button class="btn" id="kFav" hidden>★ お気に入り</button></div><button class="btn" id="drillOk" hidden>わかった！ もどる</button></div>`;
+  document.body.appendChild(ov);const F_=ov.querySelector('.kfield'),msg=ov.querySelector('.dmsg'),W=t=>new Promise(r=>setTimeout(r,t));
+  const G=8,PT=Math.max(13,Math.min(26,Math.floor((ov.querySelector('.dbox').clientWidth-40-3*G-16)/20))),C=PT-4,X=k=>k*PT+Math.floor(k/5)*G+8,Wd=X(19)+PT+8,H=PT*2+34;
+  F_.style.cssText=`position:relative;width:${Wd}px;height:${H}px;margin:14px auto;opacity:0;transition:opacity 1s`;
+  const cell=(k,y,cls)=>{const e=el('i','kc '+cls);e.style.cssText=`left:${X(k)}px;top:${y}px;width:${C}px;height:${C}px`;return e};
+  const fr=(e,k0,k,y,pad)=>{e.style.left=(X(k0)-pad)+'px';e.style.top=(y-pad)+'px';e.style.width=(X(k0+k-1)+C-X(k0)+pad*2)+'px';e.style.height=(C+pad*2)+'px';return e};
+  const y1=9,y2=PT+25,T=[];for(let k=0;k<20;k++){const c=cell(k,y1,k<n?'a':'e');F_.appendChild(c);T.push(c)}
+  [0,5,10,15].forEach(k=>F_.appendChild(fr(el('b','kfr f5'),k,5,y1,3)));[0,10].forEach(k=>F_.appendChild(fr(el('b','kfr f10'),k,10,y1,7)));
+  for(let k=0;k<20;k++)F_.appendChild(cell(k,y2,'e'));
+  const L=[];for(let i=0;i<m;i++){const c=cell(i,y2,'b mv');F_.appendChild(c);L.push(c)}const L5=m>=5?F_.appendChild(fr(el('b','kfr f5 mv'),0,5,y2,3)):null;
+  const moveTo=(o,sec)=>{[...L,L5].filter(Boolean).forEach(e=>e.style.transition=`left ${sec}s ease,width ${sec}s ease,opacity 1s`);L.forEach((c,i)=>c.style.left=X(o+i)+'px');if(L5)fr(L5,o,5,y2,3)};
+  const lo={set onclick(f){L.forEach(c=>c.onclick=f);if(L5)L5.onclick=f},style:{set cursor(v){L.forEach(c=>c.style.cursor=v)}}};
+  const anim=async o=>{[...L,L5].filter(Boolean).forEach(e=>e.style.transition='none');moveTo(0,0);F_.style.transition='none';F_.style.opacity=0;void F_.offsetWidth;F_.style.transition='opacity 1s';
+    msg.textContent='タイルで 見て みよう';F_.style.opacity=1;await W(1200);
     msg.textContent='お気に入りの ところに そろえる';moveTo(o,1);await W(1200);
-    msg.textContent='ひく分と ひかれる分が きえる';for(let i=0;i<m;i++){L[i].classList.add('gone');T[o+i].classList.add('gone')}await W(1200);
+    msg.textContent='ひく分と ひかれる分が きえる';for(let i=0;i<m;i++){L[i].classList.add('gone');T[o+i].classList.add('gone')}if(L5)L5.classList.add('gone');await W(1200);
     const a=o,b=n-o-m;msg.textContent=`のこりは ${ans}`;ov.querySelector('.kans').textContent=`${n} − ${m} ＝ ${ans}`+(a&&b?`（${a} と ${b}）`:'');
     const bt=ov.querySelector('#drillOk');bt.hidden=false;bt.onclick=()=>{ov.remove();drillOn=false;done&&done()}};
   if(fav!=null){anim(fav);return}
   /* 登録モード */
-  const st=kuriStops(n,m);let si=0;msg.textContent='お気に入りの とき方を きめよう。下の だんを タップすると ずれるよ';
+  F_.style.opacity=1;const st=kuriStops(n,m);let si=0;msg.textContent='お気に入りの とき方を きめよう。下の だんを タップすると ずれるよ';
   const mv=ov.querySelector('#kMove'),fv=ov.querySelector('#kFav');mv.hidden=false;fv.hidden=false;
-  const step=()=>{si=(si+1)%st.length;moveTo(st[si],.4)};mv.onclick=step;ov.querySelectorAll('.krow')[1].onclick=step;
-  fv.onclick=()=>{P.kfav[key]=st[si];save();logAnswer({ev:'kfav',n:key,o:st[si],at:Date.now()});mv.hidden=true;fv.hidden=true;ov.querySelectorAll('.krow')[1].onclick=null;anim(st[si])}}
+  const step=()=>{si=(si+1)%st.length;moveTo(st[si],.4)};mv.onclick=step;lo.onclick=step;lo.style.cursor='pointer';
+  fv.onclick=()=>{P.kfav[key]=st[si];save();logAnswer({ev:'kfav',n:key,o:st[si],at:Date.now()});mv.hidden=true;fv.hidden=true;lo.onclick=null;anim(st[si])}}
 function drillOf(){if(MODE!=='normal'||!Q||!/（式だけ）$/.test(Q.how||''))return null;const m=String(N).match(/^(\d+)\+(\d+)$/);if(!m)return null;const a=+m[1],b=+m[2];
   if(a+b>10||!/たしざん（式だけ|式だけ ミックス/.test(STAGES[P.stage].name))return null;return [a,b]}
 function tileDrill(a,b,done){drillOn=true;document.querySelectorAll('.drill').forEach(x=>x.remove());

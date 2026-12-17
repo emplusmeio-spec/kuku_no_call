@@ -350,8 +350,8 @@ button:focus-visible{outline:3px solid var(--dot);outline-offset:2px}
 .note{font-size:.85rem;color:var(--muted)}
 .step{width:68px;height:68px}
 /* 補数の わく（横ならび。5こずつ）と くさむら */
-.drill .kwrap{display:flex;flex-direction:column;gap:10px;align-items:flex-start;margin:14px auto;width:max-content;opacity:0;transition:opacity .5s}.drill .kwrap.in{opacity:1}
-.drill .krow{display:flex;gap:10px}.drill .kg{display:flex;gap:3px}.drill .krow i{display:block;width:clamp(14px,3.6vw,24px);height:clamp(14px,3.6vw,24px);border-radius:25%;border:1.5px dashed var(--line);box-sizing:border-box;transition:transform .5s ease,opacity .5s}
+.drill .kwrap{display:flex;flex-direction:column;gap:10px;align-items:flex-start;margin:14px auto;width:max-content;opacity:0;transition:opacity 1s}.drill .kwrap.in{opacity:1}
+.drill .krow{display:flex;gap:10px}.drill .kg{display:flex;gap:3px}.drill .krow i{display:block;width:clamp(14px,3.6vw,24px);height:clamp(14px,3.6vw,24px);border-radius:25%;border:1.5px dashed var(--line);box-sizing:border-box;transition:transform 1s ease,opacity 1s}
 .drill .krow i.a{background:var(--dot,#2f80d0);border-color:transparent}.drill .krow i.b{background:#e8892c;border-color:transparent}.drill .krow i.gone{opacity:0}.drill .kans{font-family:var(--font-display);font-weight:900;font-size:1.6rem;min-height:1.4em}
 .drill{position:fixed;inset:0;z-index:60;background:rgba(40,30,20,.45);display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
 .drill .dbox{background:var(--paper);border-radius:20px;padding:16px 18px 18px;width:min(96vw,620px);text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.25)}
@@ -754,7 +754,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/17d';
+const VER='12/17e';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -2373,10 +2373,10 @@ function kuriAnim(n,m,done){drillOn=true;document.querySelectorAll('.drill').for
   const ov=el('div','drill');ov.innerHTML=`<div class="dbox kbox"><div class="dq">${n} − ${m}</div><div class="dmsg">タイルで 見て みよう</div><div class="kwrap">${row('a',k=>k<n)}${row('b',k=>k<m)}</div><div class="kans"></div><button class="btn" id="drillOk" hidden>わかった！ もどる</button></div>`;
   document.body.appendChild(ov);const T=[...ov.querySelectorAll('.krow')[0].children].flatMap(g=>[...g.children]),L=[...ov.querySelectorAll('.krow')[1].children].flatMap(g=>[...g.children]),msg=ov.querySelector('.dmsg');
   const W=t=>new Promise(r=>setTimeout(r,t));
-  (async()=>{ov.querySelector('.kwrap').classList.add('in');await W(700);
+  (async()=>{ov.querySelector('.kwrap').classList.add('in');await W(1200);
     msg.textContent=F_?'上の 6こめと 下の 1こめを あわせる':'右はしを あわせる';
-    L.slice(0,m).forEach((c,i)=>{const dx=L[s+i].getBoundingClientRect().left-c.getBoundingClientRect().left;c.style.transform=`translateX(${dx}px)`});await W(700);
-    msg.textContent='ひく分と ひかれる分が きえる';for(let i=0;i<m;i++){L[i].classList.add('gone');T[s+i].classList.add('gone')}await W(700);
+    L.slice(0,m).forEach((c,i)=>{const dx=L[s+i].getBoundingClientRect().left-c.getBoundingClientRect().left;c.style.transform=`translateX(${dx}px)`});await W(1200);
+    msg.textContent='ひく分と ひかれる分が きえる';for(let i=0;i<m;i++){L[i].classList.add('gone');T[s+i].classList.add('gone')}await W(1200);
     msg.textContent=`のこりは ${ans}`;ov.querySelector('.kans').textContent=F_?`${n} − ${m} ＝ ${ans}（5 と ${ans-5}）`:`${n} − ${m} ＝ ${ans}`;
     const b=ov.querySelector('#drillOk');b.hidden=false;b.onclick=()=>{ov.remove();drillOn=false;done&&done()}})()}
 function drillOf(){if(MODE!=='normal'||!Q||!/（式だけ）$/.test(Q.how||''))return null;const m=String(N).match(/^(\d+)\+(\d+)$/);if(!m)return null;const a=+m[1],b=+m[2];

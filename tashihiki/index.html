@@ -352,7 +352,7 @@ button:focus-visible{outline:3px solid var(--dot);outline-offset:2px}
 /* 補数の わく（横ならび。5こずつ）と くさむら */
 .drill .kwrap{display:flex;flex-direction:column;gap:10px;align-items:flex-start;margin:14px auto;width:max-content;opacity:0;transition:opacity 1s}.drill .kwrap.in{opacity:1}
 .drill .krow{display:flex;gap:10px}.drill .kg{display:flex;gap:3px}.drill .krow i{display:block;width:clamp(14px,3.6vw,24px);height:clamp(14px,3.6vw,24px);border-radius:25%;border:1.5px dashed var(--line);box-sizing:border-box;transition:transform 1s ease,opacity 1s}
-.drill .krow i.a{background:var(--dot,#2f80d0);border-color:transparent}.drill .krow i.b{background:#e8892c;border-color:transparent}.drill .krow i.gone{opacity:0}.drill .kans{font-family:var(--font-display);font-weight:900;font-size:1.6rem;min-height:1.4em}
+.drill .krow i.a{background:var(--dot,#2f80d0);border-color:transparent}.drill .krow i.b{background:#e8892c;border-color:transparent}.drill .krow i.gone{opacity:0}.drill .krow i.ksep{margin-right:0;box-shadow:4px 0 0 -1px transparent}.drill .kbtns{margin:6px 0}.drill .krow:nth-child(2){cursor:pointer}.drill .kans{font-family:var(--font-display);font-weight:900;font-size:1.6rem;min-height:1.4em}
 .drill{position:fixed;inset:0;z-index:60;background:rgba(40,30,20,.45);display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
 .drill .dbox{background:var(--paper);border-radius:20px;padding:16px 18px 18px;width:min(96vw,620px);text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.25)}
 .drill .dq{font-family:var(--font-display);font-weight:900;font-size:clamp(34px,8vw,54px)}
@@ -754,7 +754,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/17f';
+const VER='12/17g';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -2369,17 +2369,28 @@ function start(){
 let drillOn=false;
 /* 12/17 ボス: くりさがりで まちがえたら 解説アニメを かならず 見せる。タイル登場 → はしを あわせる → ひく分と ひかれる分が いっしょに きえる（0.5びょうずつ） */
 function kuriOf(){if(MODE!=='normal'||!Q||!/^くりさがり/.test(STAGES[NS].name))return null;const m=String(Q.how||'').match(/^(\d+)−(\d+)/);return m?[+m[1],+m[2]]:null}
-function kuriAnim(n,m,done){drillOn=true;document.querySelectorAll('.drill').forEach(x=>x.remove());const ans=n-m,MD=kuriM(n,m),F_=MD==='F',s=F_?5:MD==='T'?10-m:n-m;
-  const row=(cls,on)=>`<div class="krow">${[0,1,2,3].map(g=>`<div class="kg">${[0,1,2,3,4].map(i=>{const k=g*5+i;return `<i data-k="${k}" class="${on(k)?cls:''}"></i>`}).join('')}</div>`).join('')}</div>`;
-  const ov=el('div','drill');ov.innerHTML=`<div class="dbox kbox"><div class="dq">${n} − ${m}</div><div class="dmsg">タイルで 見て みよう</div><div class="kwrap">${row('a',k=>k<n)}${row('b',k=>k<m)}</div><div class="kans"></div><button class="btn" id="drillOk" hidden>わかった！ もどる</button></div>`;
-  document.body.appendChild(ov);const T=[...ov.querySelectorAll('.krow')[0].children].flatMap(g=>[...g.children]),L=[...ov.querySelectorAll('.krow')[1].children].flatMap(g=>[...g.children]),msg=ov.querySelector('.dmsg');
-  const W=t=>new Promise(r=>setTimeout(r,t));
-  (async()=>{ov.querySelector('.kwrap').classList.add('in');await W(1200);
-    msg.textContent=F_?'上の 6こめと 下の 1こめを あわせる':MD==='T'?'10の ところに あわせる':'右はしを あわせる';
-    L.slice(0,m).forEach((c,i)=>{const dx=L[s+i].getBoundingClientRect().left-c.getBoundingClientRect().left;c.style.transform=`translateX(${dx}px)`});await W(1200);
-    msg.textContent='ひく分と ひかれる分が きえる';for(let i=0;i<m;i++){L[i].classList.add('gone');T[s+i].classList.add('gone')}await W(1200);
-    msg.textContent=`のこりは ${ans}`;ov.querySelector('.kans').textContent=F_?`${n} − ${m} ＝ ${ans}（5 と ${ans-5}）`:MD==='T'?`${n} − ${m} ＝ ${ans}（${10-m} と ${n-10}）`:`${n} − ${m} ＝ ${ans}`;
-    const b=ov.querySelector('#drillOk');b.hidden=false;b.onclick=()=>{ov.remove();drillOn=false;done&&done()}})()}
+/* 12/17 10:52 ボス: まちがえた ときの 処理を 全面改訂。その 計算ごとに じぶんの お気に入りの そろえかたを 登録（P.kfav['12-8']=ずらす数）。
+   未登録なら 強制的に 登録モード。タップで 下の だんが 右へ 動き、上下の しきり（左はし・5・10・右はし）が あう ところで 止まる。右はしまで 来たら つぎは 左はしへ。
+   登録ずみなら その 場所で 解説アニメ（タイル登場 → そろえる → ひく分と ひかれる分が きえる、1.0びょうずつ） */
+const kuriStops=(n,m)=>{const U=[0,5,10,n],D=[0,m].concat(m>5?[5]:[]),o=new Set();U.forEach(u=>D.forEach(d=>{const x=u-d;if(x>=0&&x<=n-m)o.add(x)}));return [...o].sort((a,b)=>a-b)};
+function kuriAnim(n,m,done){drillOn=true;document.querySelectorAll('.drill').forEach(x=>x.remove());const ans=n-m,key=n+'-'+m;P.kfav=P.kfav||{};const fav=P.kfav[key];
+  const row=(cls,on,sep)=>`<div class="krow">${[0,1,2,3].map(g=>`<div class="kg">${[0,1,2,3,4].map(i=>{const k=g*5+i;return `<i data-k="${k}" class="${on(k)?cls:''}${sep&&sep(k)?' ksep':''}"></i>`}).join('')}</div>`).join('')}</div>`;
+  const ov=el('div','drill');ov.innerHTML=`<div class="dbox kbox"><div class="dq">${n} − ${m}</div><div class="dmsg"></div><div class="kwrap in">${row('a',k=>k<n,k=>k===n-1)}${row('b',k=>k<m,k=>k===4&&m>5)}</div><div class="kans"></div><div class="kbtns"><button class="btn ghost" id="kMove" hidden>ずらす ▶</button> <button class="btn" id="kFav" hidden>★ お気に入り</button></div><button class="btn" id="drillOk" hidden>わかった！ もどる</button></div>`;
+  document.body.appendChild(ov);const T=[...ov.querySelectorAll('.krow')[0].querySelectorAll('i')],L=[...ov.querySelectorAll('.krow')[1].querySelectorAll('i')],msg=ov.querySelector('.dmsg'),W=t=>new Promise(r=>setTimeout(r,t));
+  const BX=L.map(c=>c.getBoundingClientRect().left);   /* 動かす 前の 位置 */
+  const moveTo=(o,sec)=>L.slice(0,m).forEach((c,i)=>{c.style.transition=`transform ${sec}s ease,opacity 1s`;const dx=BX[o+i]-BX[i];c.style.transform=`translateX(${dx}px)`});
+  const anim=async o=>{L.slice(0,m).forEach(c=>{c.style.transition='none';c.style.transform=''});ov.querySelector('.kwrap').classList.remove('in');void ov.offsetWidth;
+    msg.textContent='タイルで 見て みよう';ov.querySelector('.kwrap').classList.add('in');await W(1200);
+    msg.textContent='お気に入りの ところに そろえる';moveTo(o,1);await W(1200);
+    msg.textContent='ひく分と ひかれる分が きえる';for(let i=0;i<m;i++){L[i].classList.add('gone');T[o+i].classList.add('gone')}await W(1200);
+    const a=o,b=n-o-m;msg.textContent=`のこりは ${ans}`;ov.querySelector('.kans').textContent=`${n} − ${m} ＝ ${ans}`+(a&&b?`（${a} と ${b}）`:'');
+    const bt=ov.querySelector('#drillOk');bt.hidden=false;bt.onclick=()=>{ov.remove();drillOn=false;done&&done()}};
+  if(fav!=null){anim(fav);return}
+  /* 登録モード */
+  const st=kuriStops(n,m);let si=0;msg.textContent='お気に入りの とき方を きめよう。下の だんを タップすると ずれるよ';
+  const mv=ov.querySelector('#kMove'),fv=ov.querySelector('#kFav');mv.hidden=false;fv.hidden=false;
+  const step=()=>{si=(si+1)%st.length;moveTo(st[si],.4)};mv.onclick=step;ov.querySelectorAll('.krow')[1].onclick=step;
+  fv.onclick=()=>{P.kfav[key]=st[si];save();logAnswer({ev:'kfav',n:key,o:st[si],at:Date.now()});mv.hidden=true;fv.hidden=true;ov.querySelectorAll('.krow')[1].onclick=null;anim(st[si])}}
 function drillOf(){if(MODE!=='normal'||!Q||!/（式だけ）$/.test(Q.how||''))return null;const m=String(N).match(/^(\d+)\+(\d+)$/);if(!m)return null;const a=+m[1],b=+m[2];
   if(a+b>10||!/たしざん（式だけ|式だけ ミックス/.test(STAGES[P.stage].name))return null;return [a,b]}
 function tileDrill(a,b,done){drillOn=true;document.querySelectorAll('.drill').forEach(x=>x.remove());

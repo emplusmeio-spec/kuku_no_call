@@ -756,7 +756,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/18b';
+const VER='12/18c';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -768,7 +768,9 @@ const OK_GOAL=50,OA_URL='https://manager.line.biz/account/@134bwwyd';   /* 保�
 function ok50(u){const d=new Date(),k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   let o=null;try{o=(u.progress&&u.progress.okd)||(u.pj?JSON.parse(u.pj).okd:null)}catch(e){}
   const n=(o&&o[k])||0;if(n<OK_GOAL)return `${n}`;
-  const msg=`${APP}より\n${u.nick}さんが今日 ${n}題 正解しました（目標${OK_GOAL}題 達成）。\nたくさんほめてあげてください！`;
+  let rec=null;try{rec=(u.progress&&u.progress.rec)||(u.pj?JSON.parse(u.pj).rec:null)}catch(e){}
+  const t0=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(),up=rec&&Object.values(rec).some(a=>Array.isArray(a)&&a.some(x=>x&&x.c>=8&&x.at>=t0));   /* 今日 クリアした 段が あれば「Lv〜にアップ」 */
+  const msg=`${u.nick}さんが今日 ${n}題 正解しました（目標${OK_GOAL}題 達成）。`+(up?`\nLv${(u.stage||0)+1}にアップ`:'');
   return `<b style="color:#d07a00">★${n}</b> <a class="btn sm" style="text-decoration:none" target="_blank" rel="noopener" href="${OA_URL}" data-m="${esc(msg)}" onclick="try{navigator.clipboard.writeText(this.dataset.m)}catch(e){}" title="文面を コピーして 公式アカウントの 管理画面を ひらきます">保護者へ LINE</a>`}
 const lineShare=text=>'https://line.me/R/share?text='+encodeURIComponent(text);
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};

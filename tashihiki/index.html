@@ -756,7 +756,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/21b';
+const VER='12/21c';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -1427,6 +1427,10 @@ function pick(){
   const c=DECK.list.shift();CURSEED=c.seed;LASTID=c.id;return c.k;
 }
 const streakOf=()=>(P.streak||{})[P.stage]||0;
+/* 12/21b ボス: 時間の バーを 出さない ときは、おそい 正解でも セットは 止めない。8もん おわって ぜんぶ はやければ クリア */
+const softNare=()=>MODE==='normal'&&cur().kind==='nare'&&!P.bar;
+const setFast=()=>!softNare()||setRes.slice(-CLEAR_STREAK).every(x=>x==='p');
+const streakDone=()=>streakOf()>=CLEAR_STREAK&&setFast();
 /* ===== スマホで テンキーが 見切れない ように: はみ出したら テンキー → わくの すきま の じゅんに ちぢめる ===== */
 let FIT_RAF=0;
 function fitScreen(){cancelAnimationFrame(FIT_RAF);FIT_RAF=requestAnimationFrame(()=>{const pad=$('#pad'),f=F();if(!pad||$('#q').hidden)return;
@@ -2608,10 +2612,10 @@ function judge(){
   const limit=limOf()*10*Q.fields.length,fast=tenths<=limit,pass=fast&&!Q.used;Q.slow=!fast?{t:tenths,lim:limit}:null;
   histPush({n:String(N),lv:NS+1,how:Q.how,t:tenths,pass,used:Q.used,att:attempts,rej:rejects,r:isReview,at:Date.now(),mv:Q.moves||0,...(!fast?{slow:1}:{}),...(MODE==='screen'?{b:(P.screen&&P.screen.mode)||'screen'}:{})});
   if(MODE==='screen'){const ok=isPlace()?(pass&&rejects===0):P.screen.mode?rejects===0:pass;if(ok)sayQ();P.days[today()]=(P.days[today()]||0)+1;save();showMark(ok,'',()=>finishScreen(ok));return}
-  { /* 連続 カウント（クリアの じょうけん） */ const okQ=STAGES[NS].kind==='nare'?pass:rejects===0;P.streak=P.streak||{};P.streak[P.stage]=okQ?(P.streak[P.stage]||0)+1:0;P.best=P.best||{};P.best[P.stage]=Math.max(P.best[P.stage]||0,P.streak[P.stage]);SETMAX=Math.max(SETMAX,P.streak[P.stage]);Q.ok=okQ}
+  { /* 連続 カウント（クリアの じょうけん） */ const okQ=STAGES[NS].kind==='nare'?(softNare()&&NS===P.stage?true:pass):rejects===0;P.streak=P.streak||{};P.streak[P.stage]=okQ?(P.streak[P.stage]||0)+1:0;P.best=P.best||{};P.best[P.stage]=Math.max(P.best[P.stage]||0,P.streak[P.stage]);SETMAX=Math.max(SETMAX,P.streak[P.stage]);Q.ok=okQ}
   if(Q.ok){renderMeter();sayQ();if(MODE==='normal'){P.okd=P.okd||{};P.okd[today()]=(P.okd[today()]||0)+1}}
   /* 12/21 段位: 時間の ある 段で、タイルを つかわずに 正解した 問題の 時間（T＝その 問題の 時間せいげん） */
-  const rkw=MODE==='normal'&&Q.ok&&!isReview&&NS===P.stage&&STAGES[NS].kind==='nare'&&!Q.used?RANK.add(P.stage,tenths/10,limit/10):'';   /* きょうの 正解数（先生ページの 50題 LINE。12/18 ボス） */
+  const rkw=MODE==='normal'&&!isReview&&NS===P.stage&&STAGES[NS].kind==='nare'&&!Q.used?RANK.add(P.stage,tenths/10,limit/10):'';   /* きょうの 正解数（先生ページの 50題 LINE。12/18 ボス） */
   if(MODE==='normal'&&!Q.ok){P.days[today()]=(P.days[today()]||0)+1;save();failOut(true);return}
   if(pass){if(isReview)delete P.weak[NS+':'+N];else{setSp(N,sp(N)+1);if(sp(N)>=need())P.seen[P.stage+'-'+N]=true}}
   else{if(isReview)P.weak[NS+':'+N]=true;else setSp(N,0)}
@@ -2635,10 +2639,10 @@ function finishItem(kind){
   if(!setRes.length)setFacts=[];
   setRes.push(kind);setFacts.push({st:NS,k:N,rej:rejects,how:Q.how});
   /* 8もん つづいたら クリア。しっぱい したら 連続が 0に くずれる アニメの あと けっか（10もんの まとまりは やめた） */
-  if(MODE==='normal'&&(P.aid||{})[P.stage]&&streakOf()>=CLEAR_STREAK){ /* ほじょりん ありで 8もん つづいた → ていたい だっしゅつ。ほじょりん なしの ふつうに もどる（クリアには しない） */
+  if(MODE==='normal'&&(P.aid||{})[P.stage]&&streakDone()){ /* ほじょりん ありで 8もん つづいた → ていたい だっしゅつ。ほじょりん なしの ふつうに もどる（クリアには しない） */
     delete P.aid[P.stage];if(P.cf)P.cf[P.stage]=0;P.streak[P.stage]=0;setRes=[];save();logAnswer({ev:'aid-off',lv:P.stage+1,st:P.stage,at:Date.now()});
     overlay('🎉 ていたい だっしゅつ！','つぎは ほじょりん なしで やって みよう','lvup',()=>start(),'すすむ');return}
-  if(MODE==='normal'&&(P.tei||{})[P.stage]!=null&&streakOf()>=CLEAR_STREAK){ /* ていたい モードで 8もん つづいた → もとの じかんの レベルへ */
+  if(MODE==='normal'&&(P.tei||{})[P.stage]!=null&&streakDone()){ /* ていたい モードで 8もん つづいた → もとの じかんの レベルへ */
     /* 11/27 8:46 ボス: もとの レベルへ とばず、ここから 1だんずつ すすむ（ふつうの クリアと 同じ）。もとの レベルに つく までは ダーツは 出ない（P.teiTo） */
     const from=P.stage,to=P.tei[from];delete P.tei[from];delete P.teiQ;save();logAnswer({ev:'tei-off',lv:from+1,st:from,to,at:Date.now()});showResult();return}
   if(MODE==='normal'&&streakOf()>=CLEAR_STREAK){showResult();return}
@@ -2652,7 +2656,8 @@ function showResult(){
   const LEN=setRes.length||SET,n=setRes.filter(x=>x==='p').length,run=SETMAX,kind='';   /* 11/27 9:05 ボス: メダルは ぜんぶ 外した */
   const name={g:'きん',s:'ぎん',b:'どう','':'メダル なし'}[kind],msg={g:'8もん れんぞく！',s:'4もん いじょう れんぞく！',b:'2もん いじょう れんぞく！','':'つぎは 2もん れんぞくを めざそう'}[kind];
   /* クリア＝連続8もん（前に クリアした レベルでも 同じ）。とどかなければ「つぎの レベルへ」は 出さない */
-  const cleared=streakOf()>=CLEAR_STREAK;
+  const soft=softNare(),cleared=streakDone(),fastN=setRes.slice(-CLEAR_STREAK).filter(x=>x==='p').length;
+  if(soft&&!cleared&&streakOf()>=CLEAR_STREAK)P.streak[P.stage]=0;   /* 8もん おわったが おそいのが あった → つぎの セットは 0から */
   const gl=goalTo(),atGoal=cleared&&gl!=null&&P.stage>=gl;   /* 12/16 ゴールに 合格 → おしまい */
   const canNext=cleared&&!atGoal&&P.stage<STAGES.length-1;
   if(atGoal)logAnswer({ev:'goal',lv:P.stage+1,st:P.stage,at:Date.now()});
@@ -2679,7 +2684,7 @@ function showResult(){
   const partDone=cleared&&STAGES.every((s,i)=>s.p!==cur().p||P.cleared.includes(i))&&LEVELS.filter(l=>l[0]===cur().p).length===STAGES.filter(s=>s.p===cur().p).length;
   const lastReady=P.stage>=STAGES.length-1;
   r.innerHTML=(cleared?`<div class="badge st" style="background:var(${PH[cur().p][2]})">${P.stage+1}</div><h2>Lv.${P.stage+1} クリア！</h2><p>${esc(cur().name)} が じぶんのものに なった。</p>${partDone?`<h2 style="color:var(${PH[cur().p][2]})">${ISLAND[cur().p]} の メダル！</h2>`:''}${atGoal?`<h2 style="color:#2a9d5c">🎉 きょうの かだいは おしまい</h2><p>せんせいに しらせてね。<br>（ゴールの Lv.${gl+1} まで できたよ。まえの レベルの ふくしゅうは できるよ）</p>`:lastReady?'<p>つぎの レベルは じゅんび中。</p>':''}<hr style="border:none;border-top:2px dashed var(--line)">`:'')+
-  `<h2>${cleared?'8もん れんぞく！':'れんぞく さいこう '+run+' もん'}</h2>
+  `<h2>${cleared?'8もん れんぞく！':soft&&setRes.length>=CLEAR_STREAK?`はやく できた ${fastN} / ${CLEAR_STREAK} もん　あと すこし！`:'れんぞく さいこう '+run+' もん'}</h2>
   ${cur().kind==='nare'?RANK.card(P.stage):''}<div id="dtBox"></div>
   <button class="btn" id="nextSet" style="font-size:1.2rem">${canNext?'つぎの レベルへ':'もういちど ちょうせん する？'}</button>${canNext?'<button class="btn ghost" id="sameSet" style="margin-left:8px">もういちど</button>':''}<div style="margin-top:10px"><button class="btn ghost" id="resKiroku">きろくを みる</button></div>`;
   /* ダーツ（11/27 9:05 ボス）: はじめて クリアしたら 1本。じかん③（いちばん みじかい 時間）を はじめて クリアしたら 1本 ＋ ルーレット（1〜10、平均 2本）。12/3 ボス: 1本・ルーレットとも 1/10 の かくりつ（期待値 1/10）。

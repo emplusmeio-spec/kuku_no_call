@@ -756,7 +756,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/20a';
+const VER='12/21a';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -971,14 +971,18 @@ async function dayChart(u,len){const out=$('#dayOut');if(!u){out.innerHTML='';re
   s+='</svg>';
   out.innerHTML=`<p><b>${esc(u.nick)}</b>　${len}日で ${tot}問 ／ とりくんだ日 ${act}日 ／ いま Lv.${(u.stage||0)+1}</p><div class="tbl" style="overflow-x:auto">${s}</div><p class="mt" style="color:var(--muted);font-size:.8rem">線の 高さ＝その日に ふつうに やった いちばん 上の レベル（レベルチェックの 問題は 入れない。下の だいだい色の ▲＝その日 レベルチェックを した。チェックだけの 日は 数も だいだい色）。点の 上の 数＝その日に といた 問題の 数（灰色の 点は やって いない 日）。下の 段：「解いた数」＝その日に といた 問題の 数（赤い 0＝開いたけど 1問も といて いない）、「ログイン」の 緑の ●＝その日 アプリを 開いた（クラウドに つながった ときだけ 記録）。★＝その日に クリアした レベルの 数。レベル番号は その日の 版の もの。</p>`}
 async function logReport(users){const out=$('#logOut');out.innerHTML='<p>読みこみ中…</p>';const rows=[];
-  try{for(const u of users){const ds=await db.collection(COL.users).doc(u.id).collection('log').get();ds.forEach(d=>(d.data().a||[]).forEach(e=>rows.push({...e,nick:u.nick,uid:u.id,day:d.id})))}}
+  /* 12/21: 1人ずつ じゅんばんに 読むと 人数が ふえると 何分も かかる → 6人ずつ 同時に 読む。何人 読んだかを 出す */
+  try{let done=0;const one=async u=>{const ds=await db.collection(COL.users).doc(u.id).collection('log').get();ds.forEach(d=>(d.data().a||[]).forEach(e=>rows.push({...e,nick:u.nick,uid:u.id,day:d.id})));done++;out.innerHTML=`<p>読みこみ中… ${done} / ${users.length} 人</p>`};
+    for(let i=0;i<users.length;i+=6)await Promise.all(users.slice(i,i+6).map(one))}
   catch(e){out.innerHTML=`<p class="err">ログを 読めません（Firestore の ルールに log を 追加したか たしかめてください）: ${esc(e.code||e.message)}</p>`;return}
   if(!rows.length){out.innerHTML='<p>まだ ログが ありません。</p>';return}
   rows.sort((a,b)=>(a.at||0)-(b.at||0));
   const med=a=>{if(!a.length)return 0;const b=a.slice().sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
   const by={};rows.forEach(r=>{const k=r.lv;(by[k]=by[k]||{ans:[],clear:[],kids:new Set()});if(r.ev==='clear')by[k].clear.push(r);else{by[k].ans.push(r);by[k].kids.add(r.uid)}});
   /* クリアまでの 解答数（その子が その レベルで はじめて クリア するまで） */
-  const toClear=lv=>{const res=[];const kids=new Set(rows.filter(r=>r.lv==lv).map(r=>r.uid));kids.forEach(id=>{let n=0;for(const r of rows){if(r.uid!==id||r.lv!=lv)continue;if(r.ev==='clear'){res.push(n);return}n++}});return res};
+  /* 12/21: 全部の 記録を 1回 なめるだけで 数える（前は レベル×人数 ぶん 全部を 見なおして いて、記録が ふえると 止まった ように なった） */
+  const TC={};{const cnt={},fin={};for(const r of rows){if(r.lv==null)continue;const k=r.uid+'|'+r.lv;if(fin[k])continue;if(r.ev==='clear'){fin[k]=1;(TC[r.lv]=TC[r.lv]||[]).push(cnt[k]||0)}else if(!r.ev)cnt[k]=(cnt[k]||0)+1}}
+  const toClear=lv=>TC[lv]||[];
   const lvs=Object.keys(by).map(Number).sort((a,b)=>a-b);
   out.innerHTML=`<p>${rows.length} 件 ／ ${new Set(rows.map(r=>r.uid)).size} 人</p><div class="tbl"><table class="tt"><tr><th>Lv</th><th>なまえ</th><th>時間</th><th>人</th><th>解答</th><th>時間 中央</th><th>時間内 ○</th><th>しっぱい</th><th>クリア 人</th><th>クリアまで 中央</th></tr>${lvs.map(lv=>{const b=by[lv],a=b.ans,ts=a.map(r=>r.t/10),ok=a.filter(r=>r.pass).length,ng=a.filter(r=>(r.rej||0)>0||(r.k==='nare'&&!r.pass)).length,tc=toClear(lv),st=STAGES[lv-1];
     return `<tr><td>${lv}</td><td>${esc(st?st.name:'')}</td><td>${a[0]&&a[0].k==='nare'?'あり':'なし'}</td><td>${b.kids.size}</td><td>${a.length}</td><td>${med(ts).toFixed(1)}秒</td><td>${a.length?Math.round(ok/a.length*100):0}%</td><td>${a.length?Math.round(ng/a.length*100):0}%</td><td>${new Set(b.clear.map(r=>r.uid)).size}</td><td>${tc.length?med(tc)+'もん':'-'}</td></tr>`}).join('')}</table></div>`;

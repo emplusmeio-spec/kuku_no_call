@@ -756,7 +756,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/18d';
+const VER='12/20a';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -2424,6 +2424,46 @@ function kuriAnim(n,m,done){drillOn=true;document.querySelectorAll('.drill').for
   const mv=ov.querySelector('#kMove'),fv=ov.querySelector('#kFav');mv.hidden=false;fv.hidden=false;
   const step=()=>{si=(si+1)%st.length;moveTo(st[si],.4)};mv.onclick=step;lo.onclick=step;lo.style.cursor='pointer';
   fv.onclick=()=>{P.kfav[key]=st[si];save();logAnswer({ev:'kfav',n:key,o:st[si],at:Date.now()});mv.hidden=true;fv.hidden=true;lo.onclick=null;anim(st[si])}}
+/* 12/20 ボス: くりあがり②（じかん）・そうテスト（Lv116〜121）で まちがえたら、Lv115の ヒント（タイルで 10を つくる）を かならず 見せる。
+   くりさがり（Lv122）と おなじく、その 計算ごとに お気に入りの つくりかたを 登録（P.cfav['8+7']=0:ひだりを 10に／1:みぎを 10に／2:上の 5と 5で 10）。
+   未登録なら 登録モード: タイルか「かえる ▶」を タップすると つくりかたが かわる。★で 登録 → 解説アニメ（タイル登場 → うごかす → 10の かこい、1.0びょうずつ） */
+function carryOf(){if(MODE!=='normal'||!Q||!/^くりあがり(②（じかん| そうテスト)/.test(STAGES[NS].name))return null;const m=String(Q.how||'').match(/^(\d+)＋(\d+)/);return m?[+m[1],+m[2]]:null}
+const CWAYS=['ひだりを 10に','みぎを 10に','上の 5と 5で 10'];
+function carryPlan(a,b,w){ /* それぞれの タイル（ひだり a こ・みぎ b こ）の いき先 [わく, ばしょ] と 10の かこい */
+  const A=[...Array(a)].map((_,i)=>['A',i]),B=[...Array(b)].map((_,i)=>['B',i]);
+  if(w===0){const nd=10-a;for(let j=0;j<nd;j++)B[b-1-j]=['A',a+j];return {A,B,ring:'A'}}
+  if(w===1){const nd=10-b;for(let j=0;j<nd;j++)A[a-1-j]=['B',b+j];return {A,B,ring:'B'}}
+  if(a>=5&&b>=5){const qa=a-5,qb=b-5,keep=qa>=qb?'A':'B',src=keep==='A'?B:A,qk=Math.max(qa,qb),mv=Math.min(qa,qb,5-qk);const n=src.length;for(let j=0;j<mv;j++)src[n-1-j]=[keep,5+qk+j]}
+  else{const big=a>=b?A:B,smK=a>=b?'B':'A',sm=Math.min(a,b),need=5-sm,n=big.length;for(let j=0;j<need;j++)big[n-1-j]=[smK,sm+j]}
+  return {A,B,ring:'top'}}
+function carryAnim(a,b,done){drillOn=true;document.querySelectorAll('.drill').forEach(x=>x.remove());const s=a+b,key=a+'+'+b;P.cfav=P.cfav||{};const fav=P.cfav[key];
+  const ov=el('div','drill');ov.innerHTML=`<div class="dbox kbox"><div class="dq">${a} ＋ ${b}</div><div class="dmsg"></div><div class="kfield"></div><div class="kans"></div><div class="kbtns"><button class="btn ghost" id="kMove" hidden>かえる ▶</button> <button class="btn" id="kFav" hidden>★ お気に入り</button></div><button class="btn" id="drillOk" hidden>わかった！ もどる</button></div>`;
+  document.body.appendChild(ov);const F_=ov.querySelector('.kfield'),msg=ov.querySelector('.dmsg'),W=t=>new Promise(r=>setTimeout(r,t));
+  const PT=Math.max(22,Math.min(40,Math.floor((ov.querySelector('.dbox').clientWidth-40-60)/10))),C=PT-5,FW=5*PT,GAP=48,ox={A:10,B:10+FW+GAP},Wd=10+FW*2+GAP+10,H=PT*2+30;
+  F_.style.cssText=`position:relative;width:${Wd}px;height:${H}px;margin:14px auto;opacity:0;transition:opacity 1s`;
+  const P_=(f,i)=>({x:ox[f]+(i%5)*PT,y:12+Math.floor(i/5)*PT});
+  ['A','B'].forEach(f=>{for(let i=0;i<10;i++){const p=P_(f,i),e=el('i','kc e');e.style.cssText=`left:${p.x}px;top:${p.y}px;width:${C}px;height:${C}px`;F_.appendChild(e)}
+    const fr=el('b','kfr f5');fr.style.cssText=`left:${ox[f]-4}px;top:8px;width:${FW+3}px;height:${PT*2+3}px`;F_.appendChild(fr)});
+  const pl=el('div','');pl.textContent='＋';pl.style.cssText=`position:absolute;left:${ox.A+FW}px;width:${GAP}px;top:${12+PT-16}px;text-align:center;font-size:1.6rem;font-weight:900`;F_.appendChild(pl);
+  const D=[];for(let i=0;i<a;i++)D.push({c:'a',f:'A',i});for(let i=0;i<b;i++)D.push({c:'b',f:'B',i});
+  D.forEach(d=>{d.e=el('i','kc '+d.c);d.e.style.cssText=`width:${C}px;height:${C}px`;F_.appendChild(d.e)});
+  const ring=el('b','kfr f10');ring.style.opacity=0;ring.style.transition='opacity .6s';F_.appendChild(ring);
+  const setRing=r=>{if(!r){ring.style.opacity=0;return}const y=r==='top'?8:8,h=r==='top'?PT+3:PT*2+3,x=r==='B'?ox.B-6:ox.A-6,w=r==='top'?ox.B+FW-ox.A+9:FW+9;ring.style.left=x+'px';ring.style.top=(y-2)+'px';ring.style.width=w+'px';ring.style.height=(h+4)+'px';ring.style.opacity=1};
+  const place=(plan,sec)=>{D.forEach((d,k)=>{const [f,i]=plan?(d.c==='a'?plan.A[d.i]:plan.B[d.i]):[d.f,d.i],p=P_(f,i);d.e.style.transition=sec?`left ${sec}s ease,top ${sec}s ease`:'none';d.e.style.left=p.x+'px';d.e.style.top=p.y+'px'})};
+  place(null,0);
+  const anim=async w=>{const plan=carryPlan(a,b,w);place(null,0);setRing(null);F_.style.transition='none';F_.style.opacity=0;void F_.offsetWidth;F_.style.transition='opacity 1s';
+    msg.textContent='タイルで 見て みよう';F_.style.opacity=1;await W(1200);
+    msg.textContent=`お気に入りの つくりかた（${CWAYS[w]}）`;place(plan,1);await W(1200);
+    msg.textContent='10が できた';setRing(plan.ring);await W(1200);
+    msg.textContent=`10と ${s-10}で ${s}`;ov.querySelector('.kans').textContent=`${a} ＋ ${b} ＝ ${s}（10 と ${s-10}）`;
+    const bt=ov.querySelector('#drillOk');bt.hidden=false;bt.onclick=()=>{ov.remove();drillOn=false;done&&done()}};
+  if(fav!=null){anim(fav);return}
+  /* 登録モード */
+  F_.style.opacity=1;let wi=-1;msg.textContent='お気に入りの つくりかたを きめよう。タイルを タップすると かわるよ';
+  const mv=ov.querySelector('#kMove'),fv=ov.querySelector('#kFav');mv.hidden=false;
+  const step=()=>{wi=(wi+1)%CWAYS.length;const p=carryPlan(a,b,wi);setRing(null);place(p,.4);setTimeout(()=>setRing(p.ring),420);msg.textContent=CWAYS[wi];fv.hidden=false};
+  mv.onclick=step;D.forEach(d=>{d.e.style.cursor='pointer';d.e.onclick=step});
+  fv.onclick=()=>{if(wi<0)return;P.cfav[key]=wi;save();logAnswer({ev:'cfav',n:key,o:wi,at:Date.now()});mv.hidden=true;fv.hidden=true;D.forEach(d=>{d.e.onclick=null;d.e.style.cursor=''});anim(wi)}}
 function drillOf(){if(MODE!=='normal'||!Q||!/（式だけ）$/.test(Q.how||''))return null;const m=String(N).match(/^(\d+)\+(\d+)$/);if(!m)return null;const a=+m[1],b=+m[2];
   if(a+b>10||!/たしざん（式だけ|式だけ ミックス/.test(STAGES[P.stage].name))return null;return [a,b]}
 function tileDrill(a,b,done){drillOn=true;document.querySelectorAll('.drill').forEach(x=>x.remove());
@@ -2484,7 +2524,7 @@ function failOut(judged){
   if(!hadTwin&&Q.aidable&&!(P.aid||{})[P.stage]){P.cf=P.cf||{};P.cf[P.stage]=(P.cf[P.stage]||0)+1;if(P.cf[P.stage]>=AID_N){P.aid=P.aid||{};P.aid[P.stage]=1;logAnswer({ev:'aid-on',lv:P.stage+1,st:P.stage,at:Date.now()});
     fb.querySelector('#again').insertAdjacentHTML('beforebegin',`<div class="stallmsg">${AID_N}かい つづけて しっぱい したので、<br>つぎから くりあがりの 1 が 出るよ（ほじょりん）</div>`)}save()}
   $('#padwrap').after(fb);fitScreen();
-  const tk=qToken,drill=drillOf(),kuri=kuriOf();setTimeout(()=>{if(tk!==qToken)return;if(drill||kuri){(drill?f=>tileDrill(drill[0],drill[1],f):f=>kuriAnim(kuri[0],kuri[1],f))(()=>{if(tk!==qToken)return;const b=$('#again');b.hidden=false;padIntoView();try{b.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}})}const b=$('#again');b.hidden=drillOn;padIntoView();try{b.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}b.onclick=()=>{const st=fb._stalled,tw=fb._twin,bk=fb._back;fb.remove();setRes=[];if(fb._mix){const from=P.stage,L=fb._mix;P.stall[from]=0;if(P.sbest)delete P.sbest[from];P.best=P.best||{};P.best[from]=0;P.mixBack={to:from,list:L,i:0};if(fb._tq)P.teiQ={st:L[0],k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=L[0];P.streak=P.streak||{};P.streak[L[0]]=0;save();logAnswer({ev:'mixback',lv:from+1,st:from,to:L[0],at:Date.now()});ARMED=false;start();return}if(bk!=null){const from=P.stage;P.stall[from]=0;if(P.sbest)delete P.sbest[from];P.best=P.best||{};P.best[from]=0;P.tei=P.tei||{};delete P.tei[from];P.tei[bk]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:bk,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=bk;P.streak=P.streak||{};P.streak[bk]=0;save();logAnswer({ev:'back',lv:from+1,st:from,to:bk,at:Date.now()});ARMED=false;start();return}if(tw!=null){const from=P.stage;P.tei=P.tei||{};P.tei[tw]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:tw,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=tw;P.streak=P.streak||{};P.streak[tw]=0;save();logAnswer({ev:'tei-on',lv:from+1,st:from,to:tw,at:Date.now()});ARMED=false;start();return}if(st){P.stall[P.stage]=0;logAnswer({ev:'rescue-start',lv:P.stage+1,st:P.stage,at:Date.now()});startRescue('rescue',basesOf(P.stage));start();return}ARMED=true;start()}},lost?700+lost*110:300)}
+  const tk=qToken,drill=drillOf(),kuri=kuriOf(),cary=carryOf();setTimeout(()=>{if(tk!==qToken)return;if(drill||kuri||cary){(drill?f=>tileDrill(drill[0],drill[1],f):kuri?f=>kuriAnim(kuri[0],kuri[1],f):f=>carryAnim(cary[0],cary[1],f))(()=>{if(tk!==qToken)return;const b=$('#again');b.hidden=false;padIntoView();try{b.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}})}const b=$('#again');b.hidden=drillOn;padIntoView();try{b.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}b.onclick=()=>{const st=fb._stalled,tw=fb._twin,bk=fb._back;fb.remove();setRes=[];if(fb._mix){const from=P.stage,L=fb._mix;P.stall[from]=0;if(P.sbest)delete P.sbest[from];P.best=P.best||{};P.best[from]=0;P.mixBack={to:from,list:L,i:0};if(fb._tq)P.teiQ={st:L[0],k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=L[0];P.streak=P.streak||{};P.streak[L[0]]=0;save();logAnswer({ev:'mixback',lv:from+1,st:from,to:L[0],at:Date.now()});ARMED=false;start();return}if(bk!=null){const from=P.stage;P.stall[from]=0;if(P.sbest)delete P.sbest[from];P.best=P.best||{};P.best[from]=0;P.tei=P.tei||{};delete P.tei[from];P.tei[bk]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:bk,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=bk;P.streak=P.streak||{};P.streak[bk]=0;save();logAnswer({ev:'back',lv:from+1,st:from,to:bk,at:Date.now()});ARMED=false;start();return}if(tw!=null){const from=P.stage;P.tei=P.tei||{};P.tei[tw]=from;P.teiTo=Math.max(P.teiTo||0,from);if(fb._tq)P.teiQ={st:tw,k:fb._tq.k,seed:fb._tq.seed,n:TEI_REP,c:0};else delete P.teiQ;P.stage=tw;P.streak=P.streak||{};P.streak[tw]=0;save();logAnswer({ev:'tei-on',lv:from+1,st:from,to:tw,at:Date.now()});ARMED=false;start();return}if(st){P.stall[P.stage]=0;logAnswer({ev:'rescue-start',lv:P.stage+1,st:P.stage,at:Date.now()});startRescue('rescue',basesOf(P.stage));start();return}ARMED=true;start()}},lost?700+lost*110:300)}
 /* 1もんごとの きろく。手もとは 300もんまで、クラウドの ログ（tashihiki_users/{鍵}/log/{日}）には ぜんぶ のこす（11/23 ボス） */
 /* 12/15 ボス: ひきざんの 段を 組みかえ（Lv80〜92 → のこりは・ちがいは・ことば・ひきざん A〜ABC・10の なかま）。前の 番号（0はじまり）→ 新しい 番号 */
 function migrateLay18(){const ix=n=>STAGES.findIndex(s=>s.name===n),D=STAGES.length-164,nl=ix('のこりは'),nc=ix('ちがいは'),na=ix('ひきざん A（5までから ひく）');
@@ -2742,7 +2782,7 @@ function showKiroku(st,from){
 const DBG={next:null,mode:null,h:null};
 if(DEBUG){
   const _pick=pick;pick=function(){if(DBG.next!=null){const v=DBG.next;DBG.next=null;CURSEED=null;isReview=false;NS=P.stage;PAIR=null;return cur().facts.find(f=>String(f)===v)??v}return _pick()};
-  window.__X=()=>({registerScreen,kuriAnim,TWIN,BACK,BASE,MIXBACK,GRADES,PLACE_LO,PLACE_FLOOR,WHEN});window.__T={get Q(){return Q},showResult:()=>showResult(),buildDeck:i=>buildDeck(i),get phase(){return phase},get P(){return P},get setRes(){return setRes},answer:v=>answer(v),start:()=>start(),get STAGES(){return STAGES},sessEnd:i=>sessEnd(i),dayChart:(u,l)=>dayChart(u,l),flushLog:()=>flushLog(),logReport:u=>logReport(u),setCloud:(d,t,m)=>{db=d;TOKEN=t;ME=m}};
+  window.__X=()=>({carryPlan,carryAnim,registerScreen,kuriAnim,TWIN,BACK,BASE,MIXBACK,GRADES,PLACE_LO,PLACE_FLOOR,WHEN});window.__T={get Q(){return Q},showResult:()=>showResult(),buildDeck:i=>buildDeck(i),get phase(){return phase},get P(){return P},get setRes(){return setRes},answer:v=>answer(v),start:()=>start(),get STAGES(){return STAGES},sessEnd:i=>sessEnd(i),dayChart:(u,l)=>dayChart(u,l),flushLog:()=>flushLog(),logReport:u=>logReport(u),setCloud:(d,t,m)=>{db=d;TOKEN=t;ME=m}};
   const st=document.createElement('style');st.textContent=`
   #dbgBtn{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:50;font-family:var(--font-display);font-weight:900;border:none;border-radius:999px;padding:10px 16px;background:var(--ink);color:var(--paper);box-shadow:0 4px 12px rgba(0,0,0,.2);cursor:pointer}
   #dbg{position:fixed;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:50;max-width:520px;margin-left:auto;max-height:70vh;overflow:auto;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:16px;padding:12px 14px;font-size:.85rem;box-shadow:0 8px 24px rgba(0,0,0,.25)}

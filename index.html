@@ -378,7 +378,7 @@ const SET=10,FLASH=700;
 /* ===== クラウド（Firebase）: URL の ?i=コード がその子。招待は押すたびに新しいコード。先生は ?teacher ===== */
 const FB_CONFIG={apiKey:"AIzaSyCwFcL6Zsizljlu-xjph0cQSWCMhjysOV4",authDomain:"kuku-lab.firebaseapp.com",projectId:"kuku-lab",storageBucket:"kuku-lab.firebasestorage.app",messagingSenderId:"921149180959",appId:"1:921149180959:web:417d63b3338df9d1f7d92a"};
 const TEACHER_EMAIL='terauchi@em-plus.net';
-const VER='12/18a';
+const VER='12/21a';
 const BLOG='https://empmeio.blogspot.com';
 const SITE=location.origin+location.pathname;
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -647,6 +647,55 @@ const fresh=()=>({limit:6,stage:0,cleared:[],sp:{},weak:{},hist:[],badges:{g:0,s
 let P=fresh();
 try{const s=JSON.parse(localStorage.getItem('kukulab-v6'));if(s&&s.sp)P=Object.assign(fresh(),s)}catch(e){}
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+/* ===== 段位（自動化の めやす）と 成長グラフ（12/21 ボス）。九九ラボ・たしひきラボ 共通（同じ ものを 両方に 写す） =====
+   研究（不安は ワーキングメモリを へらす／ほかの 子でなく 前の じぶんと くらべる）より:
+   ・といて いる あいだは 時計を 見せない。こたえた あとに ひとこと
+   ・段位は「さいきん 10もん（正解）の まん中の 時間」で きめる。いちど とった 段位は 下げない
+   ・T＝自動化の めやす（その 段の 時間）。達人＝まん中が T いない＝「自動化 認定」
+   記録: P.rk[段]={t:[さいきん10の 秒], best:段位, T, d:{日付:[その日の 秒（15まで）]}} */
+const RANKS=[['がんばり中','#8d8d8d'],['なれてきた','#43a047'],['はやい','#1e88e5'],['達人','#fb8c00'],['超人','#d81b60']];
+const RANK_K=[Infinity,2,1.5,1,0.7];   /* まん中の 時間が T の 何倍 いないで その 段位か */
+const RANK_MIN=5;                       /* 段位を つけるのに いる 正解の 数 */
+const RANK={
+  up:null,
+  med(a){if(!a.length)return null;const b=a.slice().sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2},
+  lvOf(med,T){if(med==null||!T)return 0;let l=0;RANK_K.forEach((k,i)=>{if(med<=k*T)l=i});return l},
+  get(st){return (P.rk||{})[st]||null},
+  /* 正解 1もんごとに よぶ。ひとことを かえす */
+  add(st,sec,T){
+    P.rk=P.rk||{};const r=P.rk[st]=P.rk[st]||{t:[],best:0,d:{}};r.T=T;
+    r.t.push(Math.round(sec*10)/10);if(r.t.length>10)r.t=r.t.slice(-10);
+    const k=today();(r.d[k]=r.d[k]||[]).push(Math.round(sec*10)/10);if(r.d[k].length>15)r.d[k]=r.d[k].slice(-15);
+    const ks=Object.keys(r.d).sort();if(ks.length>30)ks.slice(0,ks.length-30).forEach(x=>delete r.d[x]);
+    const lv=r.t.length>=RANK_MIN?this.lvOf(this.med(r.t),T):0;
+    if(lv>r.best){r.best=lv;this.up={st,lv}}
+    return sec<=0.7*T?'ちょう はやい！':sec<=T?'はやい！':sec<=1.5*T?'いいね！':'せいかい！ つぎは もうすこし はやく';
+  },
+  /* 結果画面の カード: 段位・つぎの 段位まで・日ごとの グラフ（数字は 出さない） */
+  card(st,name){
+    const r=this.get(st);if(!r||!r.t.length)return '';
+    const b=r.best,need=Math.max(0,RANK_MIN-r.t.length),up=this.up&&this.up.st===st?this.up:null;this.up=null;
+    const days=Object.keys(r.d).sort().slice(-14),pts=days.map(d=>this.med(r.d[d]));
+    const W=320,H=130,L=8,R=58,Tp=10,B=10,mx=Math.max(2*r.T,...pts)*1.05,x=i=>L+(W-L-R)*(days.length>1?i/(days.length-1):.5),y=v=>Tp+(H-Tp-B)*(1-v/mx);
+    let g=`<svg viewBox="0 0 ${W} ${H}" class="rkg" role="img" aria-label="日ごとの はやさ">`;
+    [[1,'達人','#fb8c00'],[0.7,'超人','#d81b60']].forEach(([k,t,c])=>{const yy=y(k*r.T);g+=`<line x1="${L}" x2="${W-R+4}" y1="${yy}" y2="${yy}" stroke="${c}" stroke-dasharray="5 4" stroke-width="2"/><text x="${W-R+8}" y="${yy}" font-size="12" font-weight="800" fill="${c}" dominant-baseline="central">${t}</text>`});
+    g+=`<polyline fill="none" stroke="#1e88e5" stroke-width="3" points="${pts.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`+pts.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="${i===pts.length-1?6:4}" fill="#1e88e5"/>`).join('')+'</svg>';
+    const nx=b<RANKS.length-1?RANKS[b+1][0]:null;
+    return `<div class="rkcard">${up?`<div class="rkup">🎉 段位 アップ！</div>`:''}
+      <div class="rkrow">${RANKS.map((x,i)=>`<span class="rkb${i<=b?' on':''}${i===b?' cur':''}" style="--rc:${x[1]}">${x[0]}</span>`).join('')}</div>
+      <div class="rkmsg">${name?esc(name)+' の ':''}だんい：<b style="color:${RANKS[b][1]}">${RANKS[b][0]}</b>${b>=3?'（じどうか にんてい！）':''}${need?`<br><small>あと ${need}もん せいかい すると だんいが つくよ</small>`:nx?`<br><small>つぎは「${nx}」。グラフの 点が 線の 下に きたら なれるよ</small>`:''}</div>
+      ${days.length?g+'<div class="rkcap">点＝その日の はやさ（下に いくほど はやい）</div>':''}</div>`;
+  },
+  css:`.rkcard{margin:12px auto;max-width:440px;background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:10px 12px;text-align:center}
+.rkup{font-family:var(--font-display);font-weight:900;font-size:1.4rem;color:#fb8c00;animation:ovpop .5s}
+.rkrow{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin:4px 0}
+.rkb{font-size:.75rem;font-weight:800;border-radius:999px;padding:2px 8px;border:2px solid var(--line);color:var(--muted)}
+.rkb.on{border-color:var(--rc);color:var(--rc)}.rkb.cur{background:var(--rc);color:#fff}
+.rkmsg{font-weight:800;margin:6px 0;line-height:1.5}.rkg{width:100%;height:auto;display:block;margin:4px 0}.rkcap{font-size:.75rem;color:var(--muted)}`
+};
+document.head.insertAdjacentHTML('beforeend',`<style>${RANK.css}</style>`);
+/* 九九: 3つ（たて・よこ・こたえ）を 入れおわるまでの 時間。達人の めやすは おとな画面で かえられる（はじめは 3びょう） */
+const kukuT=()=>P.rkT||3;
 const seenCount=()=>{let n=0;for(let a=1;a<=9;a++)for(let b=1;b<=9;b++)if(P.seen[key(a,b)])n++;return n};
 /* ===== がんばりグラフ と つまずき（よむよむ と おなじ形） =====
    P.gh[日付]  = その日 いちばん 進んだ 位置（ステージ − 1 ＋ そのステージで 合格した 式の わりあい）
@@ -954,7 +1003,8 @@ function judge(){
   if(attempts===1&&rejects===0){P.okd=P.okd||{};P.okd[today()]=(P.okd[today()]||0)+1}   /* 12/18 ボス: きょうの 正解数（まちがえずに 答えた 数。先生画面の 50題 → 保護者へ LINE） */
   save();
   $('#pad').classList.add('locked');
-  showMark(pass,'',()=>finishItem(pass?'p':'o'));
+  const rkw=!isReview&&!used?RANK.add(P.stage,tenths/10,kukuT()):'';save();   /* 12/21 段位: かたまりを つかわずに 正解した 式の 時間 */
+  showMark(pass,rkw,()=>finishItem(pass?'p':'o'));
 }
 function judgeBuild(){
   const msg=buildCheck();
@@ -1016,7 +1066,7 @@ function showResult(){
   const islandDone=cleared&&STAGES.every((s,i)=>s.p!==cur().p||P.cleared.includes(i));
   r.innerHTML=(cleared?`<div class="badge st" style="background:var(${PH[cur().p][2]})">${P.stage+1}</div><h2>ステージ ${P.stage+1} クリア！</h2><p>${cur().name} が じぶんのものに なった。</p>${islandDone?`<h2 style="color:var(${PH[cur().p][2]})">${ISLAND[cur().p]} の メダル！</h2>`:''}<p>ぱっと見で 見えた しき　${seenCount()} / 81</p><hr style="border:none;border-top:2px dashed var(--line)">`:'')+
   `<div class="badge ${kind}">${name}</div><h2>${msg}</h2><p>ぱっと見 ${n} こ ／ かたまり ${SET-n} こ</p>
-  <div class="shelf"><span><i class="g"></i>${P.badges.g}</span><span><i class="s"></i>${P.badges.s}</span><span><i class="b"></i>${P.badges.b}</span></div><div id="dtBox"></div>${atGoal?`<h2 style="color:var(--accent)">きょうの かだいは おしまい</h2><p>ゴールの ステージ ${gl+1} まで できた！<br>つづきは 先生と きめよう。まえの ステージの ふくしゅうは 「ちず」から できるよ。</p>`:''}
+  <div class="shelf"><span><i class="g"></i>${P.badges.g}</span><span><i class="s"></i>${P.badges.s}</span><span><i class="b"></i>${P.badges.b}</span></div>${RANK.card(P.stage)}<div id="dtBox"></div>${atGoal?`<h2 style="color:var(--accent)">きょうの かだいは おしまい</h2><p>ゴールの ステージ ${gl+1} まで できた！<br>つづきは 先生と きめよう。まえの ステージの ふくしゅうは 「ちず」から できるよ。</p>`:''}
   <button class="btn" id="nextSet" style="font-size:1.2rem">${canNext?'つぎの ステージへ':atGoal?'もういちど（ふくしゅう）':'つぎの 10もん'}</button>${canNext?'<button class="btn ghost" id="sameSet" style="margin-left:8px">もういちど</button>':''}`;
   if(window.DARTS&&db&&TOKEN)DARTS.resultBox($('#dtBox'),'kuku_'+P.stage,kind);
   $('#nextSet').onclick=()=>{
@@ -1155,7 +1205,7 @@ function renderAdult(){
   const opts=STAGES.map((s,i)=>`<option value="${i}" ${i===P.stage?'selected':''}>${i+1} ${s.name}</option>`).join('');
   a.innerHTML=`<div class="cap">おとな用　${ME?`いまの子: <b>${esc(ME.nick)}</b>（${esc(CUR||'')}）　`:''}版 ${VER}</div>
   <div class="cap" style="margin-top:4px">　5=5のかたまり ⑩=合体 ←=ほどく ÷=10を2つに</div>
-  <p>なまえ <input id="nameIn" value="${esc(P.name)}" style="width:8em">　ぱっと見の制限（3つ入れるまで）<input type="number" id="lim" min="1" max="20" step="0.5" value="${P.limit}" style="width:4em">秒　｜　ステージ <select id="jump">${opts}</select>${ME&&TOKEN?`　｜　ゴール <select id="goalSel"><option value="">なし（さいごまで）</option>${STAGES.map((s,i)=>`<option value="${i}" ${goalTo()===i?'selected':''}>${i+1} ${s.name}</option>`).join('')}</select> <span id="goalMsg" style="font-size:.85rem"></span>`:''}</p>
+  <p>なまえ <input id="nameIn" value="${esc(P.name)}" style="width:8em">　ぱっと見の制限（3つ入れるまで）<input type="number" id="lim" min="1" max="20" step="0.5" value="${P.limit}" style="width:4em">秒　達人（自動化）の めやす <input type="number" id="rkT" min="1" max="10" step="0.5" value="${kukuT()}" style="width:4em">秒　｜　ステージ <select id="jump">${opts}</select>${ME&&TOKEN?`　｜　ゴール <select id="goalSel"><option value="">なし（さいごまで）</option>${STAGES.map((s,i)=>`<option value="${i}" ${goalTo()===i?'selected':''}>${i+1} ${s.name}</option>`).join('')}</select> <span id="goalMsg" style="font-size:.85rem"></span>`:''}</p>
   ${CUR?`<p>この子の URL（べつの端末でも これを ひらけば つづき）<div class="codebox">${kidURL(CUR)}</div><div class="pbar"><a class="btn ghost sm" href="${lineShare('九九ラボ '+(ME?ME.nick:'')+' さんの URL\n'+kidURL(CUR))}" target="_blank" rel="noopener" style="text-decoration:none">LINE で 送る</a><button class="btn ghost sm" id="hoCopy">コピー</button></div></p>`:''}
   <div class="pbar"><button class="btn sm" id="repBtn">おうちへ（連絡・A4）</button><button class="btn ghost sm" id="hwBtn">このステージの宿題を印刷</button><button class="btn ghost sm" id="hwBtn2">宿題 3 枚（前後のステージも）</button></div>
   <p>このステージの式（${cur().review?'まとめ: 各1回':'各2回連続'}のぱっと見でクリア）</p><div class="chips">${chips}</div>
@@ -1166,6 +1216,7 @@ function renderAdult(){
   ${window.PWA?`<div class="rep"><h3>ホーム画面アプリ・ほかの サイトに 行けないように</h3>${PWA.guideHTML('九九ラボ')}</div>`:''}`;
   if(window.PWA)PWA.bind(a);
   $('#lim').onchange=e=>{P.limit=+e.target.value||6;save()};
+  $('#rkT').onchange=e=>{P.rkT=+e.target.value||3;save()};
   $('#nameIn').onchange=e=>{P.name=e.target.value.trim();save()};
   const hc=$('#hoCopy');if(hc)hc.onclick=()=>navigator.clipboard?.writeText(kidURL(CUR)).then(()=>alert_('コピーしました')).catch(()=>{});
   $('#repBtn').onclick=()=>{renderReport();showOnly('rep')};

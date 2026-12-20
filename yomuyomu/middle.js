@@ -161,7 +161,7 @@ const TAME = [ // [ぶん, めあて か わけ]
 ];
 term("tame", 11, "ため（めあて・わけ）", "「〜する　ために」は　めあて（そう　しようと　して）。「〜した　ために」は　わけ（そう　だったので）。", () => {
   const [s, k] = pick(TAME);
-  return W({ ask: `「${s}」。この「ため」は　どちら？`, choices: [{ text: "めあて（〜しようと　して）", ok: k === "めあて" }, { text: "わけ（〜だったので）", ok: k === "わけ" }], fixed: true });
+  return W({ ask: `「${s}」。この「ため」は　どちら？`, choices: [{ text: "〜しようと　して", ok: k === "めあて" }, { text: "〜だったので", ok: k === "わけ" }], fixed: true });
 });
 const rectSvg = (w, h, rot = 0) => mShape(`<g transform="rotate(${rot} 60 55)"><rect x="${60 - w / 2}" y="${55 - h / 2}" width="${w}" height="${h}" fill="#c5e1a5" stroke="#33691e" stroke-width="3"/></g>`);
 term("chouhou", 11, "{長方形|ちょうほうけい}・{正方形|せいほうけい}", "4つの　かどが　みんな　{直角|ちょっかく}の　しかくが「{長方形|ちょうほうけい}」。その　なかで　4つの　{辺|へん}の　{長|なが}さが　みんな　おなじ　ものが「{正方形|せいほうけい}」。", () => {
@@ -203,7 +203,7 @@ const SOUDA = [ // [ぶん, ようす か でんぶん]
 ];
 term("souda", 12, "〜そうだ（ようす・でんぶん）", "「ふりそうだ」は　{見|み}て　そう　おもう（ようす）。「ふるそうだ」は　だれかから　きいた（でんぶん）。", () => {
   const [s, k] = pick(SOUDA);
-  return W({ ask: `「${s}」。どちらの　いみ？`, choices: [{ text: "{見|み}て　そう　おもった（ようす）", ok: k === "ようす" }, { text: "だれかから　きいた（でんぶん）", ok: k === "でんぶん" }], fixed: true });
+  return W({ ask: `「${s}」。どちらの　いみ？`, choices: [{ text: "{見|み}て　そう　おもった", ok: k === "ようす" }, { text: "だれかから　きいた", ok: k === "でんぶん" }], fixed: true });
 });
 const triSvg = (kind) => {
   const j = rand(10);

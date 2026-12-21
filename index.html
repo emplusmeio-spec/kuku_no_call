@@ -378,7 +378,7 @@ const SET=10,FLASH=700;
 /* ===== クラウド（Firebase）: URL の ?i=コード がその子。招待は押すたびに新しいコード。先生は ?teacher ===== */
 const FB_CONFIG={apiKey:"AIzaSyCwFcL6Zsizljlu-xjph0cQSWCMhjysOV4",authDomain:"kuku-lab.firebaseapp.com",projectId:"kuku-lab",storageBucket:"kuku-lab.firebasestorage.app",messagingSenderId:"921149180959",appId:"1:921149180959:web:417d63b3338df9d1f7d92a"};
 const TEACHER_EMAIL='terauchi@em-plus.net';
-const VER='12/21a';
+const VER='12/21b';
 const BLOG='https://empmeio.blogspot.com';
 const SITE=location.origin+location.pathname;
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -654,10 +654,11 @@ const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMon
    ・T＝自動化の めやす（その 段の 時間）。達人＝まん中が T いない＝「自動化 認定」
    記録: P.rk[段]={t:[さいきん10の 秒], best:段位, T, d:{日付:[その日の 秒（15まで）]}} */
 const RANKS=[['がんばり中','#8d8d8d'],['なれてきた','#43a047'],['はやい','#1e88e5'],['達人','#fb8c00'],['超人','#d81b60']];
-const RANK_K=[Infinity,2,1.5,1,0.7];   /* まん中の 時間が T の 何倍 いないで その 段位か */
+const RANK_K=[Infinity,2,1.5,1,0.7];   /* 12/21 ボス: へいきんの 時間が T の 何倍 いないで その 段位か */
 const RANK_MIN=5;                       /* 段位を つけるのに いる 正解の 数 */
 const RANK={
   up:null,
+  avg(a){return a.length?a.reduce((x,y)=>x+y,0)/a.length:null},
   med(a){if(!a.length)return null;const b=a.slice().sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2},
   lvOf(med,T){if(med==null||!T)return 0;let l=0;RANK_K.forEach((k,i)=>{if(med<=k*T)l=i});return l},
   get(st){return (P.rk||{})[st]||null},
@@ -665,26 +666,29 @@ const RANK={
   add(st,sec,T){
     P.rk=P.rk||{};const r=P.rk[st]=P.rk[st]||{t:[],best:0,d:{}};r.T=T;
     r.t.push(Math.round(sec*10)/10);if(r.t.length>10)r.t=r.t.slice(-10);
+    (r.c=r.c||[]).push(Math.round(sec*10)/10);   /* この ちょうせんの ぶん（グラフ用） */
     const k=today();(r.d[k]=r.d[k]||[]).push(Math.round(sec*10)/10);if(r.d[k].length>15)r.d[k]=r.d[k].slice(-15);
     const ks=Object.keys(r.d).sort();if(ks.length>30)ks.slice(0,ks.length-30).forEach(x=>delete r.d[x]);
-    const lv=r.t.length>=RANK_MIN?this.lvOf(this.med(r.t),T):0;
+    const lv=r.t.length>=RANK_MIN?this.lvOf(this.avg(r.t),T):0;
     if(lv>r.best){r.best=lv;this.up={st,lv}}
     return sec<=0.7*T?'ちょう はやい！':sec<=T?'はやい！':sec<=1.5*T?'いいね！':'せいかい！ つぎは もうすこし はやく';
   },
+  /* ちょうせんの おわり: その かいの へいきんを グラフ用に のこす（さいきん 20かい） */
+  setEnd(st){const r=this.get(st);if(!r||!r.c||!r.c.length)return;(r.s=r.s||[]).push({at:Date.now(),a:Math.round(this.avg(r.c)*100)/100});if(r.s.length>20)r.s=r.s.slice(-20);r.c=[];save()},
   /* 結果画面の カード: 段位・つぎの 段位まで・日ごとの グラフ（数字は 出さない） */
   card(st,name){
-    const r=this.get(st);if(!r||!r.t.length)return '';
+    this.setEnd(st);const r=this.get(st);if(!r||!r.t.length)return '';
     const b=r.best,need=Math.max(0,RANK_MIN-r.t.length),up=this.up&&this.up.st===st?this.up:null;this.up=null;
-    const days=Object.keys(r.d).sort().slice(-14),pts=days.map(d=>this.med(r.d[d]));
-    const W=320,H=130,L=8,R=58,Tp=10,B=10,mx=Math.max(2*r.T,...pts)*1.05,x=i=>L+(W-L-R)*(days.length>1?i/(days.length-1):.5),y=v=>Tp+(H-Tp-B)*(1-v/mx);
-    let g=`<svg viewBox="0 0 ${W} ${H}" class="rkg" role="img" aria-label="日ごとの はやさ">`;
+    const byS=r.s&&r.s.length,days=byS?r.s:Object.keys(r.d).sort().slice(-14),pts=byS?r.s.map(o=>o.a):days.map(d=>this.avg(r.d[d]));   /* 12/21 ボス: 1かいの ちょうせんごとの へいきんを 折れ線に */
+    const W=320,H=130,L=8,R=58,Tp=10,B=10,mx=Math.max(2*r.T,Math.min(3*r.T,...pts))*1.05,x=i=>L+(W-L-R)*(days.length>1?i/(days.length-1):.5),y=v=>Tp+(H-Tp-B)*(1-Math.min(v,mx)/mx);   /* とても おそい 点は 上の はしに */
+    let g=`<svg viewBox="0 0 ${W} ${H}" class="rkg" role="img" aria-label="ちょうせんごとの はやさ">`;
     [[1,'達人','#fb8c00'],[0.7,'超人','#d81b60']].forEach(([k,t,c])=>{const yy=y(k*r.T);g+=`<line x1="${L}" x2="${W-R+4}" y1="${yy}" y2="${yy}" stroke="${c}" stroke-dasharray="5 4" stroke-width="2"/><text x="${W-R+8}" y="${yy}" font-size="12" font-weight="800" fill="${c}" dominant-baseline="central">${t}</text>`});
     g+=`<polyline fill="none" stroke="#1e88e5" stroke-width="3" points="${pts.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`+pts.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="${i===pts.length-1?6:4}" fill="#1e88e5"/>`).join('')+'</svg>';
     const nx=b<RANKS.length-1?RANKS[b+1][0]:null;
     return `<div class="rkcard">${up?`<div class="rkup">🎉 段位 アップ！</div>`:''}
       <div class="rkrow">${RANKS.map((x,i)=>`<span class="rkb${i<=b?' on':''}${i===b?' cur':''}" style="--rc:${x[1]}">${x[0]}</span>`).join('')}</div>
       <div class="rkmsg">${name?esc(name)+' の ':''}だんい：<b style="color:${RANKS[b][1]}">${RANKS[b][0]}</b>${b>=3?'（じどうか にんてい！）':''}${need?`<br><small>あと ${need}もん せいかい すると だんいが つくよ</small>`:nx?`<br><small>つぎは「${nx}」。グラフの 点が 線の 下に きたら なれるよ</small>`:''}</div>
-      ${days.length?g+'<div class="rkcap">点＝その日の はやさ（下に いくほど はやい）</div>':''}</div>`;
+      ${days.length?g+'<div class="rkcap">点＝1かいの ちょうせんの へいきん（下に いくほど はやい）</div>':''}</div>`;
   },
   css:`.rkcard{margin:12px auto;max-width:440px;background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:10px 12px;text-align:center}
 .rkup{font-family:var(--font-display);font-weight:900;font-size:1.4rem;color:#fb8c00;animation:ovpop .5s}

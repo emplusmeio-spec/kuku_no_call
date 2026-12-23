@@ -756,7 +756,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/21e';
+const VER='12/23a';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -2525,6 +2525,19 @@ function carryAnim(a,b,done){drillOn=true;document.querySelectorAll('.drill').fo
   const step=()=>{wi=(wi+1)%CWAYS.length;const p=carryPlan(a,b,wi);setRing(null);place(p,.4);setTimeout(()=>setRing(p.ring),420);msg.textContent=CWAYS[wi];fv.hidden=false};
   mv.onclick=step;D.forEach(d=>{d.e.style.cursor='pointer';d.e.onclick=step});
   fv.onclick=()=>{if(wi<0)return;P.cfav[key]=wi;save();logAnswer({ev:'cfav',n:key,o:wi,at:Date.now()});mv.hidden=true;fv.hidden=true;D.forEach(d=>{d.e.onclick=null;d.e.style.cursor=''});anim(wi)}}
+/* 12/23 ボス: じっくりの 段（Lv111 くりあがり①・Lv115 くりあがり②・Lv122 くりさがり）で 8もん クリアしても、
+   その 段で 必要と される 速さ（つぎの じかん①②③ の 制限の 平均）より おそかった 問題は、おそい 順に 2もんまで ヒントを かならず 見せる */
+const SLOW_MAX=2;
+function slowHints(){const s=STAGES[P.stage];if(!s||s.kind==='nare'||!/^(くりあがり[①②]|くりさがり)$/.test(s.name))return [];
+  const kuri=/^くりさがり/.test(s.name),nx=[1,2,3].map(d=>STAGES[P.stage+d]).filter(x=>x&&x.kind==='nare');if(!nx.length)return [];
+  const limAt=(x,al)=>{const b=x.lim||P.limit;return b*(x.limMul||1)+(al>=2&&b<4?0.5:0)+(x.limAdd||0)};
+  const out=[];setFacts.slice(-CLEAR_STREAK).forEach(f=>{if(f.st!==P.stage||!f.t)return;const m=String(f.how||'').match(kuri?/^(\d+)−(\d+)/:/^(\d+)＋(\d+)/);if(!m)return;
+    const need=nx.reduce((a,x)=>a+limAt(x,f.al),0)/nx.length*10*(f.nf||1);if(f.t>need)out.push({a:+m[1],b:+m[2],t:f.t,need,kuri})});
+  const seen=new Set();return out.sort((x,y)=>y.t/y.need-x.t/x.need).filter(x=>{const k=x.a+'_'+x.b;if(seen.has(k))return false;seen.add(k);return true}).slice(0,SLOW_MAX)}
+function playSlow(list,done){let i=0;const nxt=()=>{if(i>=list.length){done();return}const x=list[i++];
+  logAnswer({ev:'slowhint',lv:P.stage+1,n:x.a+(x.kuri?'-':'+')+x.b,t:x.t,need:Math.round(x.need),at:Date.now()});
+  (x.kuri?kuriAnim:carryAnim)(x.a,x.b,nxt);
+  const q=document.querySelector('.drill .dq');if(q)q.insertAdjacentHTML('beforebegin',`<div class="dmsg" style="color:#d07a00">クリア！ でも じかんが かかった もんだい（${i}/${list.length}）<br><small>${(x.t/10).toFixed(1)}びょう（めやす ${(x.need/10).toFixed(1)}びょう）</small></div>`)};nxt()}
 function drillOf(){if(MODE!=='normal'||!Q||!/（式だけ）$/.test(Q.how||''))return null;const m=String(N).match(/^(\d+)\+(\d+)$/);if(!m)return null;const a=+m[1],b=+m[2];
   if(a+b>10||!/たしざん（式だけ|式だけ ミックス/.test(STAGES[P.stage].name))return null;return [a,b]}
 function tileDrill(a,b,done){drillOn=true;document.querySelectorAll('.drill').forEach(x=>x.remove());
@@ -2643,7 +2656,7 @@ function finishBuild(success){
 }
 function finishItem(kind){
   if(!setRes.length)setFacts=[];
-  setRes.push(kind);setFacts.push({st:NS,k:N,rej:rejects,how:Q.how,r:Q.rt,u:!!Q.used});
+  setRes.push(kind);{const h=P.hist[P.hist.length-1];setFacts.push({st:NS,k:N,rej:rejects,how:Q.how,r:Q.rt,u:!!Q.used,t:h&&h.how===Q.how?h.t:0,nf:Q.fields.length,al:String(Q.fields[Q.fields.length-1].ans).length})}
   /* 8もん つづいたら クリア。しっぱい したら 連続が 0に くずれる アニメの あと けっか（10もんの まとまりは やめた） */
   if(MODE==='normal'&&(P.aid||{})[P.stage]&&streakDone()){ /* ほじょりん ありで 8もん つづいた → ていたい だっしゅつ。ほじょりん なしの ふつうに もどる（クリアには しない） */
     delete P.aid[P.stage];if(P.cf)P.cf[P.stage]=0;P.streak[P.stage]=0;setRes=[];save();logAnswer({ev:'aid-off',lv:P.stage+1,st:P.stage,at:Date.now()});
@@ -2651,7 +2664,7 @@ function finishItem(kind){
   if(MODE==='normal'&&(P.tei||{})[P.stage]!=null&&streakDone()){ /* ていたい モードで 8もん つづいた → もとの じかんの レベルへ */
     /* 11/27 8:46 ボス: もとの レベルへ とばず、ここから 1だんずつ すすむ（ふつうの クリアと 同じ）。もとの レベルに つく までは ダーツは 出ない（P.teiTo） */
     const from=P.stage,to=P.tei[from];delete P.tei[from];delete P.teiQ;save();logAnswer({ev:'tei-off',lv:from+1,st:from,to,at:Date.now()});showResult();return}
-  if(MODE==='normal'&&streakOf()>=CLEAR_STREAK){showResult();return}
+  if(MODE==='normal'&&streakOf()>=CLEAR_STREAK){const sl=slowHints();if(sl.length){playSlow(sl,showResult);return}showResult();return}
   if(MODE==='normal'&&Q.ok===false){const lost=prevStreak;renderMeter();const tk=qToken;setTimeout(()=>{if(tk===qToken)showResult()},lost?700+lost*110+300:500);return}
   start();
 }
@@ -2848,7 +2861,7 @@ function showKiroku(st,from){
 const DBG={next:null,mode:null,h:null};
 if(DEBUG){
   const _pick=pick;pick=function(){if(DBG.next!=null){const v=DBG.next;DBG.next=null;CURSEED=null;isReview=false;NS=P.stage;PAIR=null;return cur().facts.find(f=>String(f)===v)??v}return _pick()};
-  window.__X=()=>({carryPlan,carryAnim,registerScreen,kuriAnim,TWIN,BACK,BASE,MIXBACK,GRADES,PLACE_LO,PLACE_FLOOR,WHEN});window.__T={get Q(){return Q},showResult:()=>showResult(),buildDeck:i=>buildDeck(i),get phase(){return phase},get P(){return P},get setRes(){return setRes},answer:v=>answer(v),start:()=>start(),get STAGES(){return STAGES},sessEnd:i=>sessEnd(i),dayChart:(u,l)=>dayChart(u,l),flushLog:()=>flushLog(),logReport:u=>logReport(u),setCloud:(d,t,m)=>{db=d;TOKEN=t;ME=m}};
+  window.__X=()=>({slowHints,carryPlan,carryAnim,registerScreen,kuriAnim,TWIN,BACK,BASE,MIXBACK,GRADES,PLACE_LO,PLACE_FLOOR,WHEN});window.__T={get Q(){return Q},showResult:()=>showResult(),buildDeck:i=>buildDeck(i),get phase(){return phase},get P(){return P},get setRes(){return setRes},answer:v=>answer(v),start:()=>start(),get STAGES(){return STAGES},sessEnd:i=>sessEnd(i),dayChart:(u,l)=>dayChart(u,l),flushLog:()=>flushLog(),logReport:u=>logReport(u),setCloud:(d,t,m)=>{db=d;TOKEN=t;ME=m}};
   const st=document.createElement('style');st.textContent=`
   #dbgBtn{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:50;font-family:var(--font-display);font-weight:900;border:none;border-radius:999px;padding:10px 16px;background:var(--ink);color:var(--paper);box-shadow:0 4px 12px rgba(0,0,0,.2);cursor:pointer}
   #dbg{position:fixed;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:50;max-width:520px;margin-left:auto;max-height:70vh;overflow:auto;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:16px;padding:12px 14px;font-size:.85rem;box-shadow:0 8px 24px rgba(0,0,0,.25)}

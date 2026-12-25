@@ -507,13 +507,13 @@ const danTxt=(i,lap)=>`${danOf(i,lap)}段`;
    進捗管理の 指示は「やる」だけ。ひらく たびに いまの 周の さいしょの 段から 通しで やる（クリアの しるし・段位は けさない）。
    不合格の 段で その日は おわり（つづけて できない）。前に 不合格だった 段に きたら あおって もりあげる。
    ランの 結果は users.runs（新しい 50件）に のこし、進捗管理が 読みに くる。
-   P.run={k,at,from,c,n}、P.failAt=[{st,lap}|null, …]、P.stop={d:日付} */
+   P.run={k,at,from,c,n}、P.failAt=[{st,lap}|null, …]、P.stopK=[{d,at}|null,…]（島ごと） */
 function runRec(result){const r=P.run;if(!r)return;const k=r.k,o={id:rnd(8),at:Date.now(),island:k,startDan:r.from,endDan:danOf(P.stage),result,correct:r.c||0,total:r.n||0,sec:Math.round((Date.now()-r.at)/1000)};
   P.runs=(P.runs||[]).concat([o]).slice(-50);logAnswer({ev:'run',...o});P.run=null}
 function runBegin(k){if(P.run&&P.run.k!==k)runRec('quit');goIsland(k);if(!P.run){P.stage=ISL_FIRST(k);P.run={k,at:Date.now(),from:danOf(P.stage),c:0,n:0}}}
 /* 12/25 ボス: ストップは 島ごと（片方で 不合格でも もう片方は できる）。P.stopK=[{d,at}|null,{d,at}|null]
    進捗管理で 課題を 出しなおすと URL に &a=出した時刻（ミリ秒）が つく → それが ストップより あとなら また できる */
-const ASSIGN_AT=+(new URLSearchParams(location.search).get('a')||0);
+const ASSIGN_AT=+((q=>q.get('r')||q.get('a'))(new URLSearchParams(location.search))||0);   /* 進捗管理は &r= を つける */
 const stoppedK=k=>{if(FREE)return false;const s=(P.stopK||[])[k];if(!s||s.d!==today())return false;if(ASSIGN_AT&&ASSIGN_AT>(s.at||0)){P.stopK[k]=null;return false}return true};
 const stoppedToday=()=>stoppedK(ISL(P.stage));
 function goIsland(k){if(ISL(P.stage)===k)return;P.stT=P.stT||[];P.stT[ISL(P.stage)]=P.stage;P.stage=P.stT[k]!=null?P.stT[k]:ISL_FIRST(k)}
@@ -534,7 +534,7 @@ const FB_CONFIG={apiKey:"AIzaSyCwFcL6Zsizljlu-xjph0cQSWCMhjysOV4",authDomain:"ku
 const COL={users:'jissen_users',invites:'jissen_invites'};
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const APP='実践計算ラボ';
-const VER='12/25c';
+const VER='12/25d';
 const SITE=location.origin+location.pathname;
 const LS={p:'jissen-v1',token:'jissen-token'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -798,7 +798,8 @@ async function loadKid(token,code){
   const newer=!!(lp&&(lp.lastPlay||0)>((cp&&cp.lastPlay)||0));
   P=Object.assign(fresh(),{v27:0,v28:0},newer?lp:(cp||{}));
   migrate27();migrate28();
-  {const sk=new URLSearchParams(location.search).get('s');if(P.run&&new Date(P.run.at).toDateString()!==new Date().toDateString())runRec('quit');if(sk==='0'||sk==='1')runBegin(+sk)}   /* ?s=0 わり算・かけ算、?s=1 工夫 */
+  {const sk=new URLSearchParams(location.search).get('s');if(P.run&&new Date(P.run.at).toDateString()!==new Date().toDateString())runRec('quit');if(P.stop&&!P.stopK){P.stopK=[null,null];if(P.stop.d===today()){const f=(P.runs||[]).filter(r=>r.result==='fail').pop();P.stopK[f&&f.island!=null?f.island:ISL(P.stage)]={d:P.stop.d,at:f?f.at:0}}}delete P.stop;   /* 前の形（島なし）を 島ごとに */
+    if(sk==='0'||sk==='1'){if(stoppedK(+sk))goIsland(+sk);else runBegin(+sk)}}   /* ?s=0 わり算・かけ算、?s=1 工夫 */
   if(!applyJump(ME.jump)){settle();lsSet(LS.p,JSON.stringify(P));if(newer)cloudSave()}
   start();return true;
 }

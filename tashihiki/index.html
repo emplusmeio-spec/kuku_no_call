@@ -1006,15 +1006,16 @@ async function teacherScreen(){
     catch(e){T.innerHTML=`<div class="gate"><h2>読みこめません</h2><p class="err">${esc(e.code||'')} ${esc(e.message||String(e))}</p><p>permission-denied のときは Firestore のルール、timeout のときは 通信を たしかめてください。</p><div class="mapbtns"><button class="btn" id="tRetry">もういちど</button> <button class="btn ghost" id="tOut2">ログアウト</button></div></div>`;$('#tRetry').onclick=dashboard;$('#tOut2').onclick=()=>fbAuth.signOut();return}
     const invites=is.docs.map(d=>({id:d.id,...d.data()}));
     /* 12/7 ボス「ID削除して」: 枝（先生が 発行した コード）ごと 先生画面から 隠す。記録は のこる。下の「隠した 枝」から もどせる */
-    const hid=invites.filter(i=>i.by==='teacher'&&i.hidden),hidS=new Set(hid.map(i=>i.id));
+    const hid=invites.filter(i=>(i.by==='teacher'||i.src==='shinchoku')&&i.hidden),hidS=new Set(hid.map(i=>i.id));
     const usersAll=us.docs.map(d=>({id:d.id,...d.data()})),users=usersAll.filter(u=>!hidS.has(u.root));
-    const roots=invites.filter(i=>i.by==='teacher'&&!i.hidden);
+    /* 12/25 ボス: 進捗管理が 自動で 作った コード（src='shinchoku'、メモ＝生徒名）も 先生の 枝と 同じに 出す */
+    const roots=invites.filter(i=>(i.by==='teacher'||i.src==='shinchoku')&&!i.hidden);
     const userOf=c=>{const iv=invites.find(i=>i.id===c);return iv&&iv.uid?users.find(u=>u.id===iv.uid):null};
     const codeOf=u=>{const iv=invites.find(i=>i.uid===u.id);return iv?iv.id:''};
     const urlOf=u=>{const c=codeOf(u)||u.inv;return kidURL(c)};
     const fmt=ts=>ts&&ts.seconds?new Date(ts.seconds*1000).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'}):'-';
     /* その子の コードから 出た 招待（押すたびに 1つ）と、以前の作り（その子の 共通コード）で 来た子 */
-    const issuedFrom=c=>invites.filter(i=>i.kind==='issued'&&i.parent===c).sort((a,b)=>(a.created?.seconds||0)-(b.created?.seconds||0));
+    const issuedFrom=c=>invites.filter(i=>i.kind==='issued'&&i.parent===c&&i.id!==c).sort((a,b)=>(a.created?.seconds||0)-(b.created?.seconds||0));
     const legacyFrom=c=>{const u=userOf(c)||users.find(x=>x.inv===c&&!invites.some(i=>i.uid===x.id));return u?users.filter(x=>x.inv===u.code):[]};
     const umeta=u=>`Lv.${(u.stage||0)+1} ／ できた ${u.seen||0}/${SEENTOTAL} ／ クリア ${u.cleared||0} ／ ${fmt(u.updated)}`;
     const node=(c,seen=new Set())=>{if(seen.has(c))return '';seen.add(c);const iv=invites.find(i=>i.id===c);const u=userOf(c);

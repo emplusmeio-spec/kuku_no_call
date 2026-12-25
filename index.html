@@ -378,7 +378,7 @@ const SET=10,FLASH=700;
 /* ===== クラウド（Firebase）: URL の ?i=コード がその子。招待は押すたびに新しいコード。先生は ?teacher ===== */
 const FB_CONFIG={apiKey:"AIzaSyCwFcL6Zsizljlu-xjph0cQSWCMhjysOV4",authDomain:"kuku-lab.firebaseapp.com",projectId:"kuku-lab",storageBucket:"kuku-lab.firebasestorage.app",messagingSenderId:"921149180959",appId:"1:921149180959:web:417d63b3338df9d1f7d92a"};
 const TEACHER_EMAIL='terauchi@em-plus.net';
-const VER='12/21b';
+const VER='12/25a';
 const BLOG='https://empmeio.blogspot.com';
 const SITE=location.origin+location.pathname;
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -949,6 +949,20 @@ function typeKey(k){
   if(vals[active].length>=exp.length&&active!=='inC'){const nx=['inA','inB','inC'].find(x=>vals[x].length<expOf(x).length);if(nx)setActive(nx)}
   if(answersFull())judge(); // ぜんぶ 入ったら すぐ はんてい（けってい ボタンは いらない）
 }
+/* 12/25 ボス: キーボードでも 入れられる（数字・テンキー・Backspace。Enter で けってい／つぎへ） */
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+  const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='SELECT'||t.tagName==='TEXTAREA'))return;
+  const ov=document.querySelector('.ovl .btn');
+  if(e.key==='Enter'){
+    if(ov){e.preventDefault();ov.click();return}
+    const r=$('#result');if(r&&!r.hidden){const nb=$('#nextSet');if(nb){e.preventDefault();nb.click()}return}
+    if(phase==='input'){e.preventDefault();judge()}return}
+  if(ov||phase!=='input')return;
+  if(/^[0-9]$/.test(e.key)){e.preventDefault();typeKey(e.key)}
+  else if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();const o=['inA','inB','inC'];if(vals[active]===''){const pv=o.slice(0,o.indexOf(active)).reverse().find(x=>vals[x]!=='');if(pv)setActive(pv)}typeKey('del')}
+  else if(e.key==='Tab'){e.preventDefault();const o=['inA','inB','inC'],i=o.indexOf(active);setActive(o[(i+(e.shiftKey?2:1))%3])}
+});
 function buildPad(){
   const w=$('#padwrap');w.innerHTML='';const pad=el('div','pad');pad.id='pad';
   const key=(label,cls,fn)=>{const b=el('button','key'+(cls?' '+cls:''));b.textContent=label;b.onclick=fn;pad.appendChild(b);return b};

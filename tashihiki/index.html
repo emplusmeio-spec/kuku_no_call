@@ -1009,7 +1009,7 @@ async function teacherScreen(){
     const hid=invites.filter(i=>(i.by==='teacher'||i.src==='shinchoku')&&i.hidden),hidS=new Set(hid.map(i=>i.id));
     const usersAll=us.docs.map(d=>({id:d.id,...d.data()})),users=usersAll.filter(u=>!hidS.has(u.root));
     /* 12/25 ボス: 進捗管理が 自動で 作った コード（src='shinchoku'、メモ＝生徒名）も 先生の 枝と 同じに 出す */
-    const roots=invites.filter(i=>(i.by==='teacher'||i.src==='shinchoku')&&!i.hidden);
+    const roots=invites.filter(i=>(i.by==='teacher'||i.src==='shinchoku'||(i.kind==='issued'&&i.parent===i.id))&&!i.hidden);
     const userOf=c=>{const iv=invites.find(i=>i.id===c);return iv&&iv.uid?users.find(u=>u.id===iv.uid):null};
     const codeOf=u=>{const iv=invites.find(i=>i.uid===u.id);return iv?iv.id:''};
     const urlOf=u=>{const c=codeOf(u)||u.inv;return kidURL(c)};

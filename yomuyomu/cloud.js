@@ -248,7 +248,7 @@ const CLOUD = (() => {
         if (g.length > 1) dups.push({ iv, users: g });
         else if (g.length === 1 && !iv.uid) { iv.uid = g[0].id; await db.collection(COL.invites).doc(iv.id).update({ uid: iv.uid }).catch(() => {}); }
       }
-      const roots = invites.filter((i) => i.by === "teacher" || i.src === "shinchoku"); /* 12/25 ボス: 進捗管理が 自動で 作った コード（src='shinchoku'、メモ＝生徒名）も 先生の 枝と 同じに 出す */
+      const roots = invites.filter((i) => i.by === "teacher" || i.src === "shinchoku" || (i.kind === "issued" && i.parent === i.id)); /* 12/25 ボス: 進捗管理が 自動で 作った コード（src='shinchoku'、メモ＝生徒名）も 先生の 枝と 同じに 出す */
       const kidsOf = (iv) => (iv.uid ? users.filter((u) => u.id === iv.uid) : Array.isArray(iv.cands) ? iv.cands.map((c) => users.find((u) => u.id === c.uid)).filter(Boolean) : []);
       const codeOf = (u) => { const iv = invites.find((i) => i.uid === u.id || (Array.isArray(i.cands) && i.cands.some((c) => c.uid === u.id))); return iv ? iv.id : u.inv; };
       // その子が しょうたいした 子：その子が つくった コード（parent）や、以前の つくりの コード（u.code）で 登録した 子

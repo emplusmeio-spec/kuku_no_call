@@ -628,7 +628,7 @@ function teacherScreen(){
       var users = res[0].docs.map(function(d){ var o = d.data(); o.id = d.id; return o; });
       var invites = res[1].docs.map(function(d){ var o = d.data(); o.id = d.id; return o; });
       users.forEach(function(u){ var s = summarize(u.records||[]); u.best = s.best; u.plays = s.plays; u.n = s.n; u.week = s.week; });
-      var roots = invites.filter(function(i){ return i.by==='teacher' || i.src==='shinchoku'; });   /* 12/25 ボス: 進捗管理が 自動で 作った コード（src='shinchoku'、メモ＝生徒名）も 先生の 枝と 同じに 出す */
+      var roots = invites.filter(function(i){ return i.by==='teacher' || i.src==='shinchoku' || (i.kind==='issued' && i.parent===i.id); });   /* 12/25 ボス: 進捗管理が 自動で 作った コード（src='shinchoku'、メモ＝生徒名）も 先生の 枝と 同じに 出す */
       var sec = function(u){ return (u.updated&&u.updated.seconds)||0; };
       function byInv(c){ return users.filter(function(u){ return u.inv===c; }).sort(function(x,y){ return sec(y)-sec(x); }); }
       function node(u){ return '<li><b>'+esc(u.nick)+'</b><span class="mt">　'+(u.n||0)+'かい　'+fmtDay(u.updated)+'</span><ul class="tree">'+byInv(u.code).map(node).join('')+'</ul></li>'; }

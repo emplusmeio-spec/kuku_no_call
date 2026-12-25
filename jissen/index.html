@@ -856,7 +856,7 @@ async function teacherScreen(){
     const invites=is.docs.map(d=>({id:d.id,...d.data()})),users=us.docs.map(d=>({id:d.id,...d.data()})).filter(u=>{const i=invites.find(x=>x.id===u.root);return !(i&&i.hidden)});
     const label=c=>{const i=invites.find(x=>x.id===c);return i?(i.label||c):c};
     users.sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0));
-    const unused=invites.filter(i=>(i.by==='teacher'||i.src==='shinchoku')&&!i.uid&&!i.hidden&&!i.stopped);   /* 12/25 ボス: 進捗管理が 自動で 作った コード（src='shinchoku'、メモ＝生徒名）も 先生の 枝と 同じに 出す */
+    const unused=invites.filter(i=>(i.by==='teacher'||i.src==='shinchoku'||(i.kind==='issued'&&i.parent===i.id))&&!i.uid&&!i.hidden&&!i.stopped);   /* 12/25 ボス: 進捗管理が 自動で 作った コード（src='shinchoku'、メモ＝生徒名）も 先生の 枝と 同じに 出す */
     let h=`<div class="gate"><h2>先生画面（${APP}）</h2><p>登録 ${users.length} 人　<button class="btn ghost sm" id="tReload">更新</button> <button class="btn ghost sm" id="tOut">ログアウト</button>　<a href="${SITE}#free" target="_blank" rel="noopener">見本モード</a>　<small>版 ${VER}</small></p>
     <div class="rep"><h3>新しい 招待URLを 発行（1つの URL に 1人）</h3><div class="pbar"><input id="tLabel" placeholder="メモ（例: 小4 山田）" style="flex:1;font-size:1rem"><span style="font-size:.85rem">はじめ</span><select id="tStart" style="font-size:.85rem">${lvOpts(null,'Lv.1 から')}</select><span style="font-size:.85rem">ゴール</span><select id="tGoal" style="font-size:.85rem">${lvOpts(null,'なし（さいごまで）')}</select><button class="btn sm" id="tNew">発行</button></div><div id="tNewOut"></div></div>
     <div class="rep"><h3>子ども 一覧（最終利用順）</h3><div class="tbl" style="overflow-x:auto"><table class="tt"><tr><th>ニックネーム</th><th>メモ</th><th>いま</th><th>クリア</th><th>今日の○</th><th>最終</th><th>この子の URL</th><th>はじめを 移す・ゴール</th></tr>

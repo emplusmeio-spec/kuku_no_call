@@ -595,7 +595,7 @@ async function teacherScreen(){
     const issuedFrom=c=>invites.filter(i=>i.kind==='issued'&&i.parent===c&&i.id!==c).sort((a,b)=>(a.created?.seconds||0)-(b.created?.seconds||0));
     const legacyFrom=c=>{const u=userOf(c);return u?users.filter(x=>x.inv===u.code&&!invites.some(i=>i.uid===x.id&&i.id!==u.code)):[]};
     /* 12/25 ボス: 進捗管理が 自動で 作った コード（src='shinchoku'、メモ＝生徒名）も 先生の 枝と 同じに 出す */
-    const roots=invites.filter(i=>i.by==='teacher'||i.src==='shinchoku').sort((a,b)=>(b.created?.seconds||0)-(a.created?.seconds||0));
+    const roots=invites.filter(i=>i.by==='teacher'||i.src==='shinchoku'||(i.kind==='issued'&&i.parent===i.id)).sort((a,b)=>(b.created?.seconds||0)-(a.created?.seconds||0));
     const fmt=t=>t&&t.seconds?new Date(t.seconds*1000).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'}):'-';
     const line=(c,iv)=>{const u=userOf(c);const by=iv&&iv.by==='user'?`　${esc(iv.nick)} さんが ${fmt(iv.created)} に発行`:'';
       const cs=candsOf(c);

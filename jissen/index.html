@@ -511,7 +511,11 @@ const danTxt=(i,lap)=>`${danOf(i,lap)}段`;
 function runRec(result){const r=P.run;if(!r)return;const k=r.k,o={id:rnd(8),at:Date.now(),island:k,startDan:r.from,endDan:danOf(P.stage),result,correct:r.c||0,total:r.n||0,sec:Math.round((Date.now()-r.at)/1000)};
   P.runs=(P.runs||[]).concat([o]).slice(-50);logAnswer({ev:'run',...o});P.run=null}
 function runBegin(k){if(P.run&&P.run.k!==k)runRec('quit');goIsland(k);if(!P.run){P.stage=ISL_FIRST(k);P.run={k,at:Date.now(),from:danOf(P.stage),c:0,n:0}}}
-const stoppedToday=()=>!FREE&&P.stop&&P.stop.d===today();
+/* 12/25 ボス: ストップは 島ごと（片方で 不合格でも もう片方は できる）。P.stopK=[{d,at}|null,{d,at}|null]
+   進捗管理で 課題を 出しなおすと URL に &a=出した時刻（ミリ秒）が つく → それが ストップより あとなら また できる */
+const ASSIGN_AT=+(new URLSearchParams(location.search).get('a')||0);
+const stoppedK=k=>{if(FREE)return false;const s=(P.stopK||[])[k];if(!s||s.d!==today())return false;if(ASSIGN_AT&&ASSIGN_AT>(s.at||0)){P.stopK[k]=null;return false}return true};
+const stoppedToday=()=>stoppedK(ISL(P.stage));
 function goIsland(k){if(ISL(P.stage)===k)return;P.stT=P.stT||[];P.stT[ISL(P.stage)]=P.stage;P.stage=P.stT[k]!=null?P.stT[k]:ISL_FIRST(k)}
 const clearMin=st=>STAGES[st].clear||CLEAR_MIN;
 
@@ -530,7 +534,7 @@ const FB_CONFIG={apiKey:"AIzaSyCwFcL6Zsizljlu-xjph0cQSWCMhjysOV4",authDomain:"ku
 const COL={users:'jissen_users',invites:'jissen_invites'};
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const APP='実践計算ラボ';
-const VER='12/25b';
+const VER='12/25c';
 const SITE=location.origin+location.pathname;
 const LS={p:'jissen-v1',token:'jissen-token'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -602,7 +606,8 @@ function start(){
 }
 const isAtGoal=()=>{const g=goalTo();return g!=null&&P.cleared.includes(g)&&P.stage<=g&&P.stage===g};
 function stopScreen(){$('#q').hidden=true;const R=$('#result');R.hidden=false;
-  R.innerHTML=`<div class="badge st" style="background:var(--line)">🌙</div><h2>きょうは ここまで</h2><p>また つぎの 日に ちょうせん しよう。<br>つぎは ${lapOf()}周目の さいしょから。</p><div class="mapbtns" style="justify-content:center"><button class="btn ghost" id="rsMap">ちず</button></div>`;
+  R.innerHTML=`<div class="badge st" style="background:var(--line)">🌙</div><h2>きょうは ここまで</h2><p>「${esc(PH[ISL(P.stage)][1])}」は また つぎの 日に ちょうせん しよう。<br>つぎは ${lapOf()}周目の さいしょから。</p><div class="mapbtns" style="justify-content:center">${(()=>{const o=1-ISL(P.stage);return stoppedK(o)?'':`<button class="btn" id="rsOther">「${esc(PH[o][1])}」を やる</button>`})()}<button class="btn ghost" id="rsMap">ちず</button></div>`;
+  if($('#rsOther'))$('#rsOther').onclick=()=>{runBegin(1-ISL(P.stage));save();start()};
   $('#rsMap').onclick=()=>{renderMap();showOnly('map')}}
 function goalScreen(){$('#q').hidden=true;const R=$('#result');R.hidden=false;
   R.innerHTML=`<div class="badge st" style="background:linear-gradient(160deg,#7fd6a8,#2e9c6a)">🏁</div><h2>ゴール！</h2><p>先生が きめた ゴール「${danTxt(goalTo())} ${esc(STAGES[goalTo()].name)}」に 合格しました。<br>きょうの かだいは おしまい。先生に つたえよう。</p>
@@ -709,7 +714,7 @@ function endSet(){
     else{title='クリア！';sub=`つぎは ${danTxt(st+1)}（${STAGES[st+1].name}）`;if(!P.goalPlay)after=()=>{P.stage=st+1}}
     if(P.failAt&&P.failAt[k0]&&P.failAt[k0].st===st){P.failAt[k0]=null;title='🔥 リベンジ せいこう！'}
   }else{stop=true;title='きょうは ここまで';sub=`${danTxt(st)}は ${clearMin(st)}もん ${clearMin(st)===SET?'ぜんぶ':'いじょう'} ○で 合格。つぎは ${lapOf()}周目の さいしょから。ここまで こられたら リベンジだ！`;
-    P.failAt=P.failAt||[null,null];P.failAt[k0]={st,lap:lapOf()};runRec('fail');P.stage=ISL_FIRST(k0);if(!FREE)P.stop={d:today()}}   /* 不合格で その日は おわり（段位・クリアの しるしは そのまま） */
+    P.failAt=P.failAt||[null,null];P.failAt[k0]={st,lap:lapOf()};runRec('fail');P.stage=ISL_FIRST(k0);if(!FREE){P.stopK=P.stopK||[null,null];P.stopK[k0]={d:today(),at:Date.now()}}}   /* 不合格で その日は おわり（段位・クリアの しるしは そのまま） */
   delete P.goalPlay;
   const miss=setRes.filter(r=>!r.pass);
   R.innerHTML=`<div class="badge ${md||'st'}" ${md?'':'style="background:var(--line)"'}>${md?{g:'金',s:'銀',b:'銅'}[md]:n}</div><h2>${title}</h2><p>${n} / ${SET} もん ○</p><p>${sub}</p>

@@ -258,6 +258,7 @@
     const f = isWord ? null : fieldOf(q.field);
     let picked = new Set();
     let done = false;
+    let doneAt = 0;
 
     app.innerHTML = "";
     const top = el(`<div class="top">
@@ -302,8 +303,10 @@
     const go = el(`<button class="go" disabled>こたえる</button>`);
     app.append(go);
     go.onclick = () => {
+      if (done && Date.now() - doneAt < 500) return; // 「こたえる」の 2度おしで 解説を とばさない
       if (done) { S.pos++; S.pos < S.list.length ? show() : end(); return; }
       done = true;
+      doneAt = Date.now();
       const ans = new Set(q.answer);
       const ok = ans.size === picked.size && [...ans].every((a) => picked.has(a));
       const before = U(x.key).m;
@@ -324,6 +327,11 @@
         : `<p class="explain">${rb(q.explain)}</p><details><summary>おうちの方・先生へ（${f.name}）</summary><p>${esc(q.note || "")}</p></details>`;
       go.before(el(`<div class="result"><div class="mark ${ok ? "ok" : "ng"}">${ok ? "◎ せいかい！" : "△ おしい！"}</div>${prog}${card}</div>`));
       go.textContent = S.pos + 1 < S.list.length ? "つぎへ" : "おわり";
+      // 「つぎへ」は 画面の 下に いつも 出す。正誤が その うしろに かくれない ところまで 送る
+      go.classList.add("dock");
+      const r = app.querySelector(".result").getBoundingClientRect();
+      const over = r.bottom + go.offsetHeight + 34 - window.innerHeight;
+      if (over > 0) window.scrollBy(0, Math.max(0, Math.min(over, r.top - 12)));
       if (!ok && isWord) speak(q.explain);
     };
     window.scrollTo(0, 0);

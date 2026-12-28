@@ -66,6 +66,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: block; width: 100%; margin-top: 18px; padding: 16px; border: none; border-radius: 999px;
   background: var(--pick); color: #fff; font-size: 22px; font-weight: bold; box-shadow: 0 4px 0 #1565c0;
 }
+/* こたえた あとの「つぎへ」：下に はみ出す ときは 画面の 下に とどめる */
+.go.dock { position: sticky; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 5; }
 .go:disabled { background: #b0bec5; box-shadow: 0 4px 0 #90a4ae; }
 .hint { text-align: center; color: var(--sub); font-size: 16px; margin-top: 8px; }
 

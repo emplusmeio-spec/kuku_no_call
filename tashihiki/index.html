@@ -759,7 +759,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/28c';
+const VER='12/28d';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -2699,7 +2699,7 @@ function showResult(){
   const name={g:'きん',s:'ぎん',b:'どう','':'メダル なし'}[kind],msg={g:'8もん れんぞく！',s:'4もん いじょう れんぞく！',b:'2もん いじょう れんぞく！','':'つぎは 2もん れんぞくを めざそう'}[kind];
   /* クリア＝連続8もん（前に クリアした レベルでも 同じ）。とどかなければ「つぎの レベルへ」は 出さない */
   const soft=softNare(),cleared=streakDone();
-  if(soft&&!cleared&&streakOf()>=CLEAR_STREAK)P.streak[P.stage]=0;   /* 8もん おわったが おそいのが あった → つぎの セットは 0から */
+  if(soft&&!cleared&&streakOf()>=CLEAR_STREAK){P.streak[P.stage]=0;if(P.stall)P.stall[P.stage]=0}   /* 8もん おわったが おそいのが あった → つぎの セットは 0から。8もん つづけて できたので「ていたい」の 数えも 0に もどす（12/28 ボス） */
   const gl=goalTo(),atGoal=cleared&&gl!=null&&P.stage>=gl;   /* 12/16 ゴールに 合格 → おしまい */
   const canNext=cleared&&!atGoal&&P.stage<STAGES.length-1;
   if(atGoal)logAnswer({ev:'goal',lv:P.stage+1,st:P.stage,at:Date.now()});

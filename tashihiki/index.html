@@ -759,7 +759,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/28b';
+const VER='12/28c';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -1687,6 +1687,8 @@ function takeFrames(n,m){const r=n-10,k=10-m;
 }
 /* ===== のこりは・ちがいは（横一列 5・5）: ①ことばだけ（ここで こたえたら ごうかく）→ ②はじめの 数 → ③とる数・くらべる数 ===== */
 const LD_T1=3000,LD_T2=1300;
+/* 12/28 ボス: 10と いくつ・くりさがりの じかん①②③ は、じどうで 出た タイルを「つかった」に しない（8もん れんぞく＋へいきんの 時間だけで きめる） */
+const autoTile=()=>{if(MODE==='normal'&&/^(10と いくつ|くりさがり)（じかん[①②③]）$/.test(STAGES[NS].name))Q.auto=true;else Q.used=true};
 function rowEl(n,cls){const r=el('div','trow lrow');for(let g=0;g<2;g++){const gw=el('div','g5w');for(let i=0;i<5;i++){const k=g*5+i;gw.appendChild(el('span','tc '+(k<n?(cls||'a'):'e')))}r.appendChild(gw)}return r}
 function ldScene(){const f=F();f.innerHTML='';const w=el('div','tscene ldscene');f.appendChild(w);return w}
 function ldCells(r){return [...r.querySelectorAll('.tc')]}
@@ -1737,7 +1739,7 @@ function teenTL(a,b,plus){const o=a-10,ans=plus?a+b:a-b;
   const step=w=>{const cs=ldCells(w.querySelectorAll('.lrow')[1]);
     if(plus){for(let i=o;i<o+b;i++)cs[i].classList.replace('e','b')}else{for(let i=o-b;i<o;i++)cs[i].classList.replace('a','x')}};
   const timeline=async alive=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));
-    await sl(LD_T1);if(!alive())return;Q.used=true;const w=base();
+    await sl(LD_T1);if(!alive())return;autoTile();const w=base();
     await sl(LD_T2);if(!alive())return;step(w)};
   const after=async()=>{let w=F().querySelector('.ldscene');if(!w){w=base();step(w)}
     const cs=ldCells(w.querySelectorAll('.lrow')[1]);
@@ -1787,7 +1789,7 @@ function takeTL(n,m){const r=n-10,ans=n-m;let side=m>=5?'L':'R';
   const base=()=>{const w=ldScene();w.classList.add('tkscene');const t=mkRow('a',k=>k<n);t.classList.add('top');w.appendChild(t);
     let ts=40;w.style.setProperty('--ts',ts+'px');while(ts>10&&t.scrollWidth>w.clientWidth-8){ts--;w.style.setProperty('--ts',ts+'px')}return w};
   const timeline=async alive=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));
-    await sl(LD_T1);if(!alive())return;/* 12/28 ボス: くりさがり（じかん①）は、じどうで 出た タイルを「つかった」に しない（8もん れんぞく＋へいきんの 時間だけで きめる） */if(MODE==='normal'&&STAGES[NS].name==='くりさがり（じかん①）')Q.auto=true;else Q.used=true;const w=base();
+    await sl(LD_T1);if(!alive())return;autoTile();const w=base();
     await sl(LD_T2);if(!alive())return;low(w)};
   const after=async()=>{let w=F().querySelector('.tkscene');if(!w)w=base();if(!w.querySelector('.tkrow.low'))low(w);
     await wait(300);revealed=true;mark(w);$('#read').textContent=readTx()};

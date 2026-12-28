@@ -287,7 +287,7 @@ tpl("dougi", "k2_banme", 2, 3, (lv) => {
   const N = pick(kn(lv)), k = 2 + rand(3), t = rand(3);
   const b = [`${N}は　うしろから　${6 - k}ばんめです。`, `${N}は　うしろから　${k}ばんめです。`, `${N}は　まえから　${k + 1}ばんめです。`][t];
   return build({
-    passage: `5にんが　1れつに　ならんで　います。${N}は　まえから　${k}ばんめです。`, passage2: b, ask: SAME_ASK, choices: SAMEDIFF(t === 0), fixed: true,
+    passage: `5にんが　1れつに　ならんで　います。${N}は　まえから　${k}ばんめです。`, passage2: b, ask: SAME_ASK, choices: SAMEDIFF(t === 0 || (t === 1 && k === 3)) /* 5人の まん中は 前からも 後ろからも 3ばんめ */, fixed: true,
     explain: `5にんの　まえから　${k}ばんめは、うしろから　かぞえると　${6 - k}ばんめ。`,
     note: "前から何番目かを後ろからの順番に言いかえられるか（全体の人数を使う）。",
   });

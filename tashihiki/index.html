@@ -759,7 +759,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/28a';
+const VER='12/28b';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -1787,7 +1787,7 @@ function takeTL(n,m){const r=n-10,ans=n-m;let side=m>=5?'L':'R';
   const base=()=>{const w=ldScene();w.classList.add('tkscene');const t=mkRow('a',k=>k<n);t.classList.add('top');w.appendChild(t);
     let ts=40;w.style.setProperty('--ts',ts+'px');while(ts>10&&t.scrollWidth>w.clientWidth-8){ts--;w.style.setProperty('--ts',ts+'px')}return w};
   const timeline=async alive=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));
-    await sl(LD_T1);if(!alive())return;Q.used=true;const w=base();
+    await sl(LD_T1);if(!alive())return;/* 12/28 ボス: くりさがり（じかん①）は、じどうで 出た タイルを「つかった」に しない（8もん れんぞく＋へいきんの 時間だけで きめる） */if(MODE==='normal'&&STAGES[NS].name==='くりさがり（じかん①）')Q.auto=true;else Q.used=true;const w=base();
     await sl(LD_T2);if(!alive())return;low(w)};
   const after=async()=>{let w=F().querySelector('.tkscene');if(!w)w=base();if(!w.querySelector('.tkrow.low'))low(w);
     await wait(300);revealed=true;mark(w);$('#read').textContent=readTx()};
@@ -2415,7 +2415,7 @@ document.addEventListener('keydown',e=>{
 });
 /* たしかめ（？を おす）: うごきを 見せる。ぱっと見には ならない */
 async function check(){
-  if(Q.used||!Q.after)return;Q.used=true;
+  if(Q.used||Q.auto||!Q.after)return;Q.used=true;
   $('#read').textContent='';F().classList.remove('tap');
   try{await Q.after()}catch(e){}
 }
@@ -2660,7 +2660,7 @@ function judge(){
   if(pass){if(isReview)delete P.weak[NS+':'+N];else{setSp(N,sp(N)+1);if(sp(N)>=need())P.seen[P.stage+'-'+N]=true}}
   else{if(isReview)P.weak[NS+':'+N]=true;else setSp(N,0)}
   P.days[today()]=(P.days[today()]||0)+1;save();
-  if(Q.reveal&&!Q.used){const rv=Promise.resolve().then(()=>Q.reveal()).catch(()=>{});showMark(pass,rkw,()=>rv.then(()=>{$('#read').textContent=Q.mq;setTimeout(()=>finishItem(pass?'p':'o'),550)}));return}
+  if(Q.reveal&&!Q.used&&!Q.auto){const rv=Promise.resolve().then(()=>Q.reveal()).catch(()=>{});showMark(pass,rkw,()=>rv.then(()=>{$('#read').textContent=Q.mq;setTimeout(()=>finishItem(pass?'p':'o'),550)}));return}
   showMark(pass,rkw,()=>finishItem(pass?'p':'o'));
 }
 function finishBuild(success){

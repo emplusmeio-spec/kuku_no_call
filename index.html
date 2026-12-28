@@ -38,6 +38,8 @@ button{font-family:inherit;touch-action:manipulation;-webkit-user-select:none;us
 button:focus-visible{outline:3px solid var(--dot);outline-offset:2px}
 .topbar{display:flex;align-items:center;gap:6px;min-height:36px;margin-bottom:4px}
 .topbar .sp{flex:1}
+.hwbar{text-align:center;font-weight:700;font-size:.92rem;line-height:1.35;border-radius:12px;padding:4px 10px;margin:0 0 6px;background:#fff4d6;color:#5a4300;border:2px solid #f2c14e}
+.hwbar.ok{background:#e2f6ea;color:#1d6b41;border-color:#5dbb86}
 .stageTag{font-family:var(--font-display);font-weight:900;font-size:.85rem;border-radius:999px;padding:4px 10px;color:#2b2a33;background:var(--ten);max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who{font-family:var(--font-display);font-weight:900;font-size:.9rem;max-width:7em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who:empty{display:none}
@@ -285,6 +287,7 @@ button:focus-visible{outline:3px solid var(--dot);outline-offset:2px}
   <span class="progress" id="progress"></span>
   <button class="btn ghost sm" id="adultBtn">おとな</button>
 </div>
+<div class="hwbar noprint" id="hwBar" hidden></div>
 
 <div id="play">
   <div class="prog" id="prog"></div>
@@ -378,7 +381,7 @@ const SET=10,FLASH=700;
 /* ===== クラウド（Firebase）: URL の ?i=コード がその子。招待は押すたびに新しいコード。先生は ?teacher ===== */
 const FB_CONFIG={apiKey:"AIzaSyCwFcL6Zsizljlu-xjph0cQSWCMhjysOV4",authDomain:"kuku-lab.firebaseapp.com",projectId:"kuku-lab",storageBucket:"kuku-lab.firebasestorage.app",messagingSenderId:"921149180959",appId:"1:921149180959:web:417d63b3338df9d1f7d92a"};
 const TEACHER_EMAIL='terauchi@em-plus.net';
-const VER='12/25a';
+const VER='12/28a';
 const BLOG='https://empmeio.blogspot.com';
 const SITE=location.origin+location.pathname;
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -394,7 +397,7 @@ function boardSave(){
   if(!db||!ME||!ME.code)return;
   db.collection('board').doc(ME.code).set({nick:ME.nick,root:ME.root||'',stage:Math.min(P.stage,STAGES.length-1),cl:P.cleared.slice(0,STAGES.length),seen:Math.min(seenCount(),81),updated:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
 }
-function showOnly(id){['play','map','rep','gate','teacher','mates','gr'].forEach(x=>$('#'+x).hidden=x!==id);document.querySelector('.topbar').hidden=(id==='gate'||id==='teacher')}
+function showOnly(id){['play','map','rep','gate','teacher','mates','gr'].forEach(x=>$('#'+x).hidden=x!==id);document.querySelector('.topbar').hidden=(id==='gate'||id==='teacher');renderHw()}
 function gate(html){$('#gateBody').innerHTML=`<div class="gate">${html}<p class="note" style="margin-top:16px;font-size:.75rem;color:var(--muted)">版 ${VER}</p></div>`;showOnly('gate')}
 /* URL だけで決まる。?i=コード を開く → そのコードの子。まだ誰もいなければニックネーム登録 */
 let CUR=null; // いま開いている子のコード（URL の ?i=）
@@ -918,7 +921,24 @@ function pick(){
   for(let i=0;i<pool.length;i++){r-=w[i];if(r<=0)return pool[i]}
   return pool[pool.length-1];
 }
+/* 12/28 ボス「その日までの 目標が アプリで わかるように」: 宿題の 1日の 課題 users.hw={base,steps:[{d:'2026-12-27',n:3},…]}。
+   base＝はじまる 前に クリアして いた レベル、steps＝その日（d）から 1日 n レベル。きょうの もくひょう＝base＋きょうまでの 合計（見せるだけ。先生の ゴールとは べつ） */
+function hwTarget(hw,day,max){
+  const st=hw&&Array.isArray(hw.steps)?hw.steps.slice().sort((a,b)=>a.d<b.d?-1:1):[];
+  if(!st.length||day<st[0].d)return null;
+  let t=+hw.base||0;const D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5;
+  st.forEach((x,i)=>{const to=i+1<st.length&&st[i+1].d<=day?D(st[i+1].d):D(day)+1;if(x.d<=day)t+=(+x.n||0)*(to-D(x.d))});
+  return Math.min(t,max);
+}
+function renderHw(){
+  const b=$('#hwBar'),t=ME&&!$('#gate').hidden?null:ME?hwTarget(ME.hw,today(),STAGES.length):null;
+  b.hidden=t==null||document.querySelector('.topbar').hidden;if(b.hidden)return;
+  const left=t-Math.max(0,...P.cleared.map(i=>i+1));
+  b.className='hwbar noprint'+(left>0?'':' ok');
+  b.innerHTML=left>0?`きょうの もくひょう：<b>ステージ ${t}</b> を クリア（あと ${left}）`:`きょうの もくひょう <b>ステージ ${t}</b> たっせい！`;
+}
 function renderProg(){
+  renderHw();
   const p=$('#prog');p.innerHTML='';
   $('#who').textContent=ME?ME.nick:'';
   if(MODE==='fix'&&P.fix){
@@ -977,7 +997,7 @@ function buildPad(){
    ゴールの ステージに 合格したら その先へは すすまない（前の ステージの ふくしゅうは できる） */
 const goalTo=()=>ME&&ME.goal&&ME.goal.to!=null?ME.goal.to:null;
 function applyJump(j){if(!j||j.to==null||(P.jumpAt||0)>=j.at)return false;P.stage=j.to;const cl=new Set(P.cleared);for(let i=0;i<j.to;i++)cl.add(i);P.cleared=[...cl].sort((a,b)=>a-b);P.jumpAt=j.at;delete P.lvup;delete P.fix;setRes=[];save();return true}
-function refreshGoal(){if(db&&TOKEN)db.collection('users').doc(TOKEN).get().then(d=>{if(d.exists&&ME){ME.goal=d.data().goal||null;if(applyJump(d.data().jump))start()}}).catch(()=>{})}
+function refreshGoal(){if(db&&TOKEN)db.collection('users').doc(TOKEN).get().then(d=>{if(d.exists&&ME){ME.goal=d.data().goal||null;ME.hw=d.data().hw||null;renderHw();if(applyJump(d.data().jump))start()}}).catch(()=>{})}
 function start(){
   if(!setRes.length)refreshGoal();
   [A,B]=pick();lastKey=key(A,B);renderProg();phase='ready';attempts=0;rejects=0;

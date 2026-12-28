@@ -74,6 +74,29 @@
   // ことばは、このレベルの新しい ことば と、まだ クリアして いない 前の ことば
   const bar = (c) => `<div class="bar"><i style="width:${c.all ? (100 * c.done) / c.all : 0}%"></i></div>`;
 
+  /* 12/28 ボス「その日までの 目標が アプリで わかるように」: 宿題の 1日の 課題 users.hw={base,steps:[{d:'2026-12-27',n:3},…]}。
+     base＝はじまる 前に クリアして いた レベル、steps＝その日（d）から 1日 n レベル。きょうの もくひょう＝base＋きょうまでの 合計（見せるだけ。先生の ゴールとは べつ） */
+  function hwTarget(hw,day,max){
+    const st=hw&&Array.isArray(hw.steps)?hw.steps.slice().sort((a,b)=>a.d<b.d?-1:1):[];
+    if(!st.length||day<st[0].d)return null;
+    let t=+hw.base||0;const D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5;
+    st.forEach((x,i)=>{const to=i+1<st.length&&st[i+1].d<=day?D(st[i+1].d):D(day)+1;if(x.d<=day)t+=(+x.n||0)*(to-D(x.d))});
+    return Math.min(t,max);
+  }
+  // hw.daily … 他ブックの 宿題が ない日だけ、その日の はじめから n レベル（hist＝前の日までに 進んだ 位置）
+  function hwBar() {
+    const hw = CLOUD.hw, d = today();
+    if (!hw || TEST) return null;
+    let t = hwTarget(hw, d, MAX_LEVEL), pre = "";
+    if (hw.daily > 0 && d >= (hw.from || "")) {
+      const past = Object.keys(state.hist || {}).filter((k) => k < d).map((k) => Math.floor(state.hist[k]));
+      t = Math.min(Math.max(0, ...past) + hw.daily, MAX_LEVEL); pre = "ほかの　本の　しゅくだいが　ない日は<br>";
+    }
+    if (t == null) return null;
+    const left = t - Math.max(0, ...Object.keys(state.passed).filter((k) => state.passed[k]).map(Number));
+    return el(`<div class="hwbar${left > 0 ? "" : " ok"}">${pre}${left > 0 ? `きょうの　もくひょう：<b>レベル${t}</b>　ごうかく（あと　${left}）` : `きょうの　もくひょう　<b>レベル${t}</b>　たっせい！`}</div>`);
+  }
+
   // ---------------- ホーム ----------------
   function home() {
     const lv = state.lv;
@@ -103,6 +126,8 @@
     mapRow.querySelector("#grBtn").onclick = graph;
     app.append(mapRow);
 
+    const hb = hwBar();
+    if (hb) app.append(hb);
     const cw = cnt(reqWords(lv)), cr = cnt(readUnits(lv));
     const left = cw.all - cw.done + cr.all - cr.done;
     app.append(el(`<div class="lvhead">
@@ -323,6 +348,7 @@
       <h2>${S.list.length}もん　ちゅう　${S.score}もん　せいかい！</h2>
       <p class="lead">${{ g: "ぜんぶ　せいかい！", s: "よく　よめて　いるね。", b: "まちがえた　ところが　つぎの　れんしゅう。" }[kind]}</p>
       ${shelf()}
+      ${(hwBar() || { outerHTML: "" }).outerHTML}
       <div id="dtBox"></div>
       ${S.newly.length ? `<p class="lead">${S.newly.map(() => star(true, true)).join("")}<br>ほしを　${S.newly.length}こ　ゲット！</p>` : ""}
       <p class="lead">${passedNow ? (next ? `レベル${next}に　すすめるよ。` : "つぎの　レベルは　じゅんびちゅう。") : S.review ? "ぜんぶ　クリアずみ。ふくしゅう　できたね。" : "この　ちょうしで　つづけよう。"}</p>

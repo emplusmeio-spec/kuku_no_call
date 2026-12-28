@@ -35,6 +35,8 @@ button{font-family:inherit;touch-action:manipulation;-webkit-user-select:none;us
 button:focus-visible{outline:3px solid var(--dot);outline-offset:2px}
 .topbar{display:flex;align-items:center;gap:6px;min-height:36px;margin-bottom:4px}
 .topbar .sp{flex:1}
+.hwbar{text-align:center;font-weight:700;font-size:.92rem;line-height:1.35;border-radius:12px;padding:4px 10px;margin:0 0 6px;background:#fff4d6;color:#5a4300;border:2px solid #f2c14e}
+.hwbar.ok{background:#e2f6ea;color:#1d6b41;border-color:#5dbb86}
 .stageTag{font-family:var(--font-display);font-weight:900;font-size:.85rem;border-radius:999px;padding:4px 10px;color:#2b2a33;background:var(--ten);max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who{font-family:var(--font-display);font-weight:900;font-size:.9rem;max-width:7em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who:empty{display:none}
@@ -512,6 +514,7 @@ table.krec{width:100%;border-collapse:collapse;font-size:.9rem}table.krec th,tab
   <span class="progress" id="progress"></span>
   <button class="btn ghost sm" id="adultBtn">おとな</button>
 </div>
+<div class="hwbar noprint" id="hwBar" hidden></div>
 
 <div id="play">
   <div class="prog" id="prog"></div>
@@ -756,7 +759,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/23a';
+const VER='12/28a';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -804,7 +807,7 @@ function boardSave(){
   if(!db||!ME||!ME.code)return;
   db.collection(COL.board).doc(ME.code).set({nick:ME.nick,root:ME.root||'',stage:Math.min(P.stage,STAGES.length-1,99),cl:P.cleared.filter(i=>i<100).slice(0,100),seen:seenCount(),updated:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
 }
-function showOnly(id){['play','map','rep','gate','teacher','mates','kiroku'].forEach(x=>$('#'+x).hidden=x!==id);document.querySelector('.topbar').hidden=(id==='gate'||id==='teacher')}
+function showOnly(id){['play','map','rep','gate','teacher','mates','kiroku'].forEach(x=>$('#'+x).hidden=x!==id);document.querySelector('.topbar').hidden=(id==='gate'||id==='teacher');renderHw()}
 function gate(html){$('#gateBody').innerHTML=`<div class="gate">${html}<p class="note" style="margin-top:16px;font-size:.75rem;color:var(--muted)">版 ${VER}</p></div>`;showOnly('gate')}
 /* ===== 九九ラボと 同じ: URL の ?i=コード が その子の かぎ（1コード 1人）。招待は 押すたびに 新しい コード ===== */
 let CUR=null; // いま開いている子のコード（URL の ?i=）
@@ -1480,7 +1483,24 @@ function barStart(){ensureMeter();const timed=(MODE==='normal'&&cur().kind==='na
   const ms=limOf()*1000*Q.fields.length,b=TBAR.querySelector('i');TBAR.classList.remove('over');b.style.transition='none';b.style.width='100%';void b.offsetWidth;
   b.style.transition=`width ${ms}ms linear`;b.style.width='0%';clearTimeout(TBAR._t);TBAR._t=setTimeout(()=>TBAR.classList.add('over'),ms)}
 function barStop(){if(!TBAR)return;const b=TBAR.querySelector('i');b.style.width=getComputedStyle(b).width;b.style.transition='none';clearTimeout(TBAR._t)}
+/* 12/28 ボス「その日までの 目標が アプリで わかるように」: 宿題の 1日の 課題 users.hw={base,steps:[{d:'2026-12-27',n:3},…]}。
+   base＝はじまる 前に クリアして いた レベル、steps＝その日（d）から 1日 n レベル。きょうの もくひょう＝base＋きょうまでの 合計（見せるだけ。先生の ゴールとは べつ） */
+function hwTarget(hw,day,max){
+  const st=hw&&Array.isArray(hw.steps)?hw.steps.slice().sort((a,b)=>a.d<b.d?-1:1):[];
+  if(!st.length||day<st[0].d)return null;
+  let t=+hw.base||0;const D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5;
+  st.forEach((x,i)=>{const to=i+1<st.length&&st[i+1].d<=day?D(st[i+1].d):D(day)+1;if(x.d<=day)t+=(+x.n||0)*(to-D(x.d))});
+  return Math.min(t,max);
+}
+function renderHw(){
+  const b=$('#hwBar'),t=ME&&!$('#gate').hidden?null:ME?hwTarget(ME.hw,today(),STAGES.length):null;
+  b.hidden=t==null||document.querySelector('.topbar').hidden;if(b.hidden)return;
+  const left=t-Math.max(0,...P.cleared.map(i=>i+1));
+  b.className='hwbar noprint'+(left>0?'':' ok');
+  b.innerHTML=left>0?`きょうの もくひょう：<b>Lv.${t}</b> を クリア（あと ${left}）`:`きょうの もくひょう <b>Lv.${t}</b> たっせい！`;
+}
 function renderProg(){
+  renderHw();
   const p=$('#prog');p.innerHTML='';
   $('#who').textContent=ME?ME.nick:'';
   if(MODE==='fix'&&P.fix){
@@ -1514,7 +1534,7 @@ function applyJump(j){
 }
 function checkJump(){
   if(!db||!TOKEN)return;
-  db.collection(COL.users).doc(TOKEN).get().then(d=>{if(!d.exists)return;if(ME)ME.goal=d.data().goal||null;const a=applyJump(d.data().jump),b=applyPlace(d.data().place);if(a||b)start()}).catch(()=>{});
+  db.collection(COL.users).doc(TOKEN).get().then(d=>{if(!d.exists)return;if(ME){ME.goal=d.data().goal||null;ME.hw=d.data().hw||null;renderHw()}const a=applyJump(d.data().jump),b=applyPlace(d.data().place);if(a||b)start()}).catch(()=>{});
 }
 function newFactsOf(i){return STAGES[i].facts.slice()}
 function overlay(title,sub,kind,then,btn){

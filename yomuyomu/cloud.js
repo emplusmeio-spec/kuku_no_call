@@ -313,6 +313,7 @@ const CLOUD = (() => {
   return {
     get online() { return !!(db && TOKEN); },
     get nick() { return ME ? ME.nick : ""; },
+    get hw() { return (ME && ME.hw) || null; }, // 宿題の 1日の 課題（12/28）
     get test() { return new URLSearchParams(location.search).has("test"); },
     dartsCtx: () => (db && TOKEN ? { db, col: COL.users, token: TOKEN, me: ME, app: "yomu" } : null),
     boot, save, renderMates, renderInvite, handoverHTML, bindCopy,

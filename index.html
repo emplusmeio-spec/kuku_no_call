@@ -381,7 +381,7 @@ const SET=10,FLASH=700;
 /* ===== クラウド（Firebase）: URL の ?i=コード がその子。招待は押すたびに新しいコード。先生は ?teacher ===== */
 const FB_CONFIG={apiKey:"AIzaSyCwFcL6Zsizljlu-xjph0cQSWCMhjysOV4",authDomain:"kuku-lab.firebaseapp.com",projectId:"kuku-lab",storageBucket:"kuku-lab.firebasestorage.app",messagingSenderId:"921149180959",appId:"1:921149180959:web:417d63b3338df9d1f7d92a"};
 const TEACHER_EMAIL='terauchi@em-plus.net';
-const VER='12/28a';
+const VER='12/30a';
 const BLOG='https://empmeio.blogspot.com';
 const SITE=location.origin+location.pathname;
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -460,13 +460,13 @@ function registerScreen(code,inv,claimed){
         $('#gateErr').textContent='とうろくに しっぱいしました。電波を たしかめて もういちど。';$('#regBtn').disabled=false;return}
     }
     const root=inv.by==='teacher'?code:(inv.root||code);
-    P=fresh();P.name=nick;const g0=inv.goal||null,s0=inv.start!=null?+inv.start:0;   /* 12/17d: 先生が 先に きめた はじめ・ゴール */
+    P=fresh();P.name=nick;const s0=inv.start!=null?+inv.start:0;   /* 12/17d: 先生が 先に きめた はじめ */
     if(s0>0){P.stage=s0;P.cleared=[...Array(s0).keys()]}
     try{
-      await db.collection('users').doc(token).set({nick,code:my,inv:code,root,progress:P,goal:g0,stage:P.stage,seen:0,cleared:P.cleared.length,created:ts,updated:ts});
+      await db.collection('users').doc(token).set({nick,code:my,inv:code,root,progress:P,goal:null,stage:P.stage,seen:0,cleared:P.cleared.length,created:ts,updated:ts});
       await db.collection('invites').doc(my).set({by:'user',parent:code,root,nick,created:ts}); // みんなの様子 用
     }catch(e){claimed=token;$('#gateErr').textContent='とうろくに しっぱいしました。電波を たしかめて もういちど。';$('#regBtn').disabled=false;return}
-    TOKEN=token;ME={nick,code:my,inv:code,root,goal:g0};CUR=code;setRes=[];
+    TOKEN=token;ME={nick,code:my,inv:code,root};CUR=code;setRes=[];
     save();boardSave();showOnly('play');start();dartsStart();
   };
 }
@@ -554,14 +554,11 @@ async function teacherScreen(){
       <div class="board"><table><tr>${STAGES.map((st,i)=>`<th class="n">${i+1}</th>`).join('')}</tr>
       <tr>${STAGES.map((st,i)=>`<td class="c${cl.has(i)?' d':''}${i===stg?' cur':''}" data-s="${i}" style="--pc:var(${PH[st.p][2]});cursor:pointer" title="${i+1} ${esc(st.name)}"></td>`).join('')}</tr></table></div>
       <p>いまのステージ <select id="keStage">${STAGES.map((st,i)=>`<option value="${i}" ${i===stg?'selected':''}>${i+1} ${esc(st.name)}</option>`).join('')}</select></p>
-      <p>ゴール <select id="keGoal"><option value="">なし（さいごまで）</option>${STAGES.map((st,i)=>`<option value="${i}" ${u.goal&&u.goal.to===i?'selected':''}>${i+1} ${esc(st.name)}</option>`).join('')}</select> <button class="btn sm" id="keGoalSave">ゴールに する</button> <span id="keGoalMsg" style="font-size:.85rem"></span><br><span class="mt" style="color:var(--muted);font-size:.8rem">ゴールの ステージに 合格すると「きょうの かだいは おしまい」と出て、その先へは すすめません（ふくしゅうは できます）。開いたままの 端末にも、次の 10もんから 反映されます。</span></p>
       <div class="pbar"><button class="btn sm" id="keSave">保存</button><button class="btn ghost sm" id="keCancel">やめる</button></div><div class="err" id="keErr"></div>
       <p class="mt" style="color:var(--muted);font-size:.8rem">保存したら、その子の端末で アプリを いちど とじて 開きなおしてもらってください（開いたままだと 古い記録で 上書きされます）。</p></div>`;
       box.querySelectorAll('td[data-s]').forEach(td=>td.onclick=()=>{const i=+td.dataset.s;cl.has(i)?cl.delete(i):cl.add(i);draw()});
       $('#keStage').onchange=e=>{stg=+e.target.value;draw()};
       $('#keCancel').onclick=()=>box.innerHTML='';
-      $('#keGoalSave').onclick=async()=>{const v=$('#keGoal').value,g=v===''?null:{to:+v,at:Date.now()};
-        try{await db.collection('users').doc(u.id).update({goal:g});u.goal=g;$('#keGoalMsg').textContent='きめました'}catch(e){$('#keGoalMsg').textContent='失敗: '+(e.code||e.message)}};
       $('#keSave').onclick=async()=>{
         const before=new Set(pr.cleared||[]);const removed=[...before].filter(i=>!cl.has(i));
         const sp=Object.assign({},pr.sp||{});Object.keys(sp).forEach(k=>{if(removed.includes(+k.split(':')[0]))delete sp[k]});
@@ -618,10 +615,10 @@ async function teacherScreen(){
     <div class="rep"><h3>新しい招待コードを発行（最初の保護者用）</h3><div class="pbar"><input id="tLabel" placeholder="メモ（例: 2年A組 田中さん）" style="flex:1;font-size:1rem"><button class="btn sm" id="tNew">発行</button></div><div id="tNewOut"></div></div>`;
     roots.forEach(r=>{
       html+=`<div class="rep"><h3>${esc(r.label||'（メモなし）')}　<span class="mt" style="font-weight:400;color:var(--muted)">${r.id}　${count(r.id)} 人　${fmt(r.created)}</span></h3><div class="codebox">${kidURL(r.id)}</div><ul class="tree">${node(r.id)}</ul></div>`});
-    html+=`<div class="rep"><h3>一覧（最終利用順）</h3><table class="tt"><tr><th>ニックネーム</th><th>コード</th><th>枝</th><th>ステージ</th><th>いまのステージ・ゴールを きめる</th><th>ぱっと見</th><th>最終</th><th>今日の正解</th><th>URL</th></tr>${active.sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0)).map(u=>{const c=codeOf(u);return `<tr><td>${esc(u.nick)}</td><td>${esc(c||'（以前の方式）')}</td><td>${esc(u.root||'')}</td><td>${(u.stage||0)+1}</td><td><span style="font-size:.8rem">いまのステージ</span> <select class="sSel" data-t="${esc(u.id)}" style="font-size:.85rem">${STAGES.map((st,i)=>`<option value="${i}" ${i===(u.stage||0)?'selected':''}>${i+1} ${esc(st.name)}</option>`).join('')}</select><br><span style="font-size:.8rem">ゴール</span> <select class="gSel" data-t="${esc(u.id)}" style="font-size:.85rem"><option value="">なし</option>${STAGES.map((st,i)=>`<option value="${i}" ${u.goal&&u.goal.to===i?'selected':''}>${i+1} ${esc(st.name)}</option>`).join('')}</select> <button class="btn sm gBtn" data-t="${esc(u.id)}">きめる</button></td><td>${u.seen||0}/81</td><td>${fmt(u.updated)}</td><td>${ok50(u)}</td><td><button class="btn ghost sm hoBtn" data-u="${esc(urlOf(u))}">コピー</button> <a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="${lineShare(`九九ラボ ${u.nick} さんの URL\n${urlOf(u)}`)}">LINE</a><br><span style="font-size:.8rem">保護者LINE</span> <input class="plIn" data-t="${esc(u.id)}" value="${esc(u.pline||'')}" placeholder="LINE名・ID か チャットURL" style="font-size:.85rem;width:12em"> <button class="btn ghost sm plBtn" data-t="${esc(u.id)}">登録</button></td></tr>`}).join('')}${(()=>{const un=invites.filter(i=>i.by==='teacher'&&!i.uid&&!(Array.isArray(i.cands)&&i.cands.length)&&!userOf(i.id));if(!un.length)return '';
-      /* 12/17d ボス: まだ 使って いない URL でも 先に はじめ・ゴールを 決められる（invites.start / invites.goal。登録の とき その子へ うつす） */
+    html+=`<div class="rep"><h3>一覧（最終利用順）</h3><table class="tt"><tr><th>ニックネーム</th><th>コード</th><th>枝</th><th>ステージ</th><th>いまのステージを きめる</th><th>ぱっと見</th><th>最終</th><th>今日の正解</th><th>URL</th></tr>${active.sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0)).map(u=>{const c=codeOf(u);return `<tr><td>${esc(u.nick)}</td><td>${esc(c||'（以前の方式）')}</td><td>${esc(u.root||'')}</td><td>${(u.stage||0)+1}</td><td><span style="font-size:.8rem">いまのステージ</span> <select class="sSel" data-t="${esc(u.id)}" style="font-size:.85rem">${STAGES.map((st,i)=>`<option value="${i}" ${i===(u.stage||0)?'selected':''}>${i+1} ${esc(st.name)}</option>`).join('')}</select> <button class="btn sm gBtn" data-t="${esc(u.id)}">きめる</button></td><td>${u.seen||0}/81</td><td>${fmt(u.updated)}</td><td>${ok50(u)}</td><td><button class="btn ghost sm hoBtn" data-u="${esc(urlOf(u))}">コピー</button> <a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="${lineShare(`九九ラボ ${u.nick} さんの URL\n${urlOf(u)}`)}">LINE</a><br><span style="font-size:.8rem">保護者LINE</span> <input class="plIn" data-t="${esc(u.id)}" value="${esc(u.pline||'')}" placeholder="LINE名・ID か チャットURL" style="font-size:.85rem;width:12em"> <button class="btn ghost sm plBtn" data-t="${esc(u.id)}">登録</button></td></tr>`}).join('')}${(()=>{const un=invites.filter(i=>i.by==='teacher'&&!i.uid&&!(Array.isArray(i.cands)&&i.cands.length)&&!userOf(i.id));if(!un.length)return '';
+      /* 12/17d ボス: まだ 使って いない URL でも 先に はじめを 決められる（invites.start。登録の とき その子へ うつす） */
       const opt=(sel,none)=>`<option value="">${none}</option>`+STAGES.map((st,i)=>`<option value="${i}" ${sel===i?'selected':''}>${i+1} ${esc(st.name)}</option>`).join('');
-      return `<tr><th colspan="9" style="text-align:left;padding-top:14px">まだ 使って いない URL（先に 決めて おける）</th></tr>`+un.map(i=>`<tr><td>（未使用）${esc(i.label||'')}</td><td>${esc(i.id)}</td><td colspan="2"></td><td><span style="font-size:.8rem">はじめ</span> <select class="isSel" data-c="${esc(i.id)}" style="font-size:.85rem">${opt(i.start!=null?i.start:null,'1 から')}</select><br><span style="font-size:.8rem">ゴール</span> <select class="igSel" data-c="${esc(i.id)}" style="font-size:.85rem">${opt(i.goal?i.goal.to:null,'なし')}</select> <button class="btn sm igBtn" data-c="${esc(i.id)}">きめる</button></td><td colspan="4"></td></tr>`).join('')})()}</table></div>
+      return `<tr><th colspan="9" style="text-align:left;padding-top:14px">まだ 使って いない URL（先に 決めて おける）</th></tr>`+un.map(i=>`<tr><td>（未使用）${esc(i.label||'')}</td><td>${esc(i.id)}</td><td colspan="2"></td><td><span style="font-size:.8rem">はじめ</span> <select class="isSel" data-c="${esc(i.id)}" style="font-size:.85rem">${opt(i.start!=null?i.start:null,'1 から')}</select> <button class="btn sm igBtn" data-c="${esc(i.id)}">きめる</button></td><td colspan="4"></td></tr>`).join('')})()}</table></div>
     <div class="rep"><h3>発行された招待の記録</h3><table class="tt"><tr><th>コード</th><th>発行した人</th><th>日付</th><th>使った子</th></tr>${invites.filter(i=>i.kind==='issued').sort((a,b)=>(b.created?.seconds||0)-(a.created?.seconds||0)).map(i=>{const u=userOf(i.id);return `<tr><td>${i.id}</td><td>${esc(i.nick||'')}（${esc(i.parent||'')}）</td><td>${fmt(i.created)}</td><td>${u?esc(u.nick):'未使用'}</td></tr>`}).join('')||'<tr><td colspan="4">まだ ありません</td></tr>'}</table></div></div>`;
     T.innerHTML=html+'<div id="kidEdit"></div><div class="rep" id="dtPanel"></div>';
     if(window.DARTS)DARTS.teacherPanel($('#dtPanel'),db).catch(e=>$('#dtPanel').innerHTML=`<p class="err">ダーツを よみこめません（ルールに darts を 追加したか たしかめてください）: ${esc(e.code||e.message)}</p>`);
@@ -629,17 +626,18 @@ async function teacherScreen(){
     document.querySelectorAll('.board tr[data-id] td.nm').forEach(td=>td.onclick=()=>editKid(users.find(u=>u.id===td.parentElement.dataset.id)));
     document.querySelectorAll('.plBtn').forEach(b=>b.onclick=async()=>{const v=document.querySelector(`.plIn[data-t="${b.dataset.t}"]`).value.trim();b.disabled=true;
       try{await db.collection('users').doc(b.dataset.t).update({pline:v||null});b.textContent='登録しました'}catch(e){b.textContent='失敗';b.disabled=false}});
-    document.querySelectorAll('.igBtn').forEach(b=>b.onclick=async()=>{const c=b.dataset.c,g=document.querySelector(`.igSel[data-c="${c}"]`).value,st=document.querySelector(`.isSel[data-c="${c}"]`).value;b.disabled=true;
-      try{await db.collection('invites').doc(c).update({goal:g===''?null:{to:+g,at:Date.now()},start:st===''?null:+st});b.textContent='きめました'}catch(e){b.textContent='失敗: '+(e.code||e.message);b.disabled=false}});
-    /* 12/17c: 一覧で いまのステージ（飛び級：それより前は クリア あつかい）と ゴールを いっしょに きめる */
-    document.querySelectorAll('.gBtn').forEach(b=>b.onclick=async()=>{const t=b.dataset.t,v=document.querySelector(`.gSel[data-t="${t}"]`).value,sv=+document.querySelector(`.sSel[data-t="${t}"]`).value;b.disabled=true;
-      const u=users.find(x=>x.id===t);const g=v===''?null:{to:+v,at:Date.now()};const upd={goal:g};
+    document.querySelectorAll('.igBtn').forEach(b=>b.onclick=async()=>{const c=b.dataset.c,st=document.querySelector(`.isSel[data-c="${c}"]`).value;b.disabled=true;
+      try{await db.collection('invites').doc(c).update({start:st===''?null:+st});b.textContent='きめました'}catch(e){b.textContent='失敗: '+(e.code||e.message);b.disabled=false}});
+    /* 12/17c: 一覧で いまのステージ（飛び級：それより前は クリア あつかい）を きめる */
+    document.querySelectorAll('.gBtn').forEach(b=>b.onclick=async()=>{const t=b.dataset.t,sv=+document.querySelector(`.sSel[data-t="${t}"]`).value;b.disabled=true;
+      const u=users.find(x=>x.id===t);const upd={};
       if(u&&sv!==(u.stage||0)){const pr=Object.assign(fresh(),u.progress||{});const cl=new Set(pr.cleared||[]);for(let i=0;i<sv;i++)cl.add(i);
         const np=Object.assign({},pr,{stage:sv,cleared:[...cl].sort((a,b)=>a-b)});delete np.lvup;delete np.fix;const at=Date.now();np.jumpAt=at;
         Object.assign(upd,{progress:np,stage:sv,cleared:np.cleared.length,jump:{to:sv,at},updated:firebase.firestore.FieldValue.serverTimestamp()})}
+      if(!upd.progress){b.textContent='かわりなし';b.disabled=false;return}
       try{await db.collection('users').doc(t).update(upd);
         if(upd.progress)await db.collection('board').doc(u.code).set({nick:u.nick,root:u.root||'',stage:sv,cl:upd.progress.cleared,seen:Math.min(u.seen||0,81),updated:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
-        if(u){u.goal=g;if(upd.progress){u.progress=upd.progress;u.stage=sv}}b.textContent='きめました'}catch(e){b.textContent='失敗: '+(e.code||e.message);b.disabled=false}});
+        if(u){u.progress=upd.progress;u.stage=sv}b.textContent='きめました'}catch(e){b.textContent='失敗: '+(e.code||e.message);b.disabled=false}});
     document.querySelectorAll('.hoBtn').forEach(b=>b.onclick=()=>{navigator.clipboard?.writeText(b.dataset.u).then(()=>{b.textContent='コピーしました';setTimeout(()=>b.textContent='コピー',1500)}).catch(()=>{})});
     const bf=$('#bFilter');if(bf)bf.onchange=()=>document.querySelectorAll('.board tr[data-root]').forEach(tr=>tr.hidden=!!bf.value&&tr.dataset.root!==bf.value);
     $('#tNew').onclick=async()=>{const code=rnd(6);const label=$('#tLabel').value.trim();
@@ -922,7 +920,7 @@ function pick(){
   return pool[pool.length-1];
 }
 /* 12/28 ボス「その日までの 目標が アプリで わかるように」: 宿題の 1日の 課題 users.hw={base,steps:[{d:'2026-12-27',n:3},…]}。
-   base＝はじまる 前に クリアして いた レベル、steps＝その日（d）から 1日 n レベル。きょうの もくひょう＝base＋きょうまでの 合計（見せるだけ。先生の ゴールとは べつ） */
+   base＝はじまる 前に クリアして いた レベル、steps＝その日（d）から 1日 n レベル。きょうの もくひょう＝base＋きょうまでの 合計（見せるだけ。ここまで きても 止めない） */
 function hwTarget(hw,day,max){
   const st=hw&&Array.isArray(hw.steps)?hw.steps.slice().sort((a,b)=>a.d<b.d?-1:1):[];
   if(!st.length||day<st[0].d)return null;
@@ -993,13 +991,11 @@ function buildPad(){
   num('1');num('2');num('3');key('0','zero',()=>typeKey('0'));
   w.appendChild(pad);
 }
-/* 12/17 ボス「終わりを 決めないと ずっと やり続ける」: 先生が きめた ゴール users.goal={to,at}（to は 0はじまりの ステージ。null で なし）。
-   ゴールの ステージに 合格したら その先へは すすまない（前の ステージの ふくしゅうは できる） */
-const goalTo=()=>ME&&ME.goal&&ME.goal.to!=null?ME.goal.to:null;
+/* 12/30 ボス「ゴールで 止める いみが ない」: 先生の ゴール（users.goal）は 廃止。のこって いる 値は 読まない */
 function applyJump(j){if(!j||j.to==null||(P.jumpAt||0)>=j.at)return false;P.stage=j.to;const cl=new Set(P.cleared);for(let i=0;i<j.to;i++)cl.add(i);P.cleared=[...cl].sort((a,b)=>a-b);P.jumpAt=j.at;delete P.lvup;delete P.fix;setRes=[];save();return true}
-function refreshGoal(){if(db&&TOKEN)db.collection('users').doc(TOKEN).get().then(d=>{if(d.exists&&ME){ME.goal=d.data().goal||null;ME.hw=d.data().hw||null;renderHw();if(applyJump(d.data().jump))start()}}).catch(()=>{})}
+function refreshMe(){if(db&&TOKEN)db.collection('users').doc(TOKEN).get().then(d=>{if(d.exists&&ME){ME.hw=d.data().hw||null;renderHw();if(applyJump(d.data().jump))start()}}).catch(()=>{})}
 function start(){
-  if(!setRes.length)refreshGoal();
+  if(!setRes.length)refreshMe();
   [A,B]=pick();lastKey=key(A,B);renderProg();phase='ready';attempts=0;rejects=0;
   $('#q').hidden=false;$('#result').hidden=true;
   vals.inA='';vals.inB='';vals.inC='';showVals();
@@ -1097,16 +1093,16 @@ function showResult(){
   const n=setRes.filter(x=>x==='p').length,kind=n===SET?'g':n>=7?'s':'b';P.badges[kind]++;
   const name={g:'きん',s:'ぎん',b:'どう'}[kind],msg={g:'ぜんぶ ぱっと見！',s:'ぱっと見が ふえてきた！',b:'かたまりで たしかめた。それが だいじ。'}[kind];
   const cleared=stageDone()&&!P.cleared.includes(P.stage);
-  const gl=goalTo(),passed=stageDone()||P.cleared.includes(P.stage),atGoal=passed&&gl!=null&&P.stage>=gl;
-  const canNext=passed&&P.stage<STAGES.length-1&&!atGoal;
+  const passed=stageDone()||P.cleared.includes(P.stage);
+  const canNext=passed&&P.stage<STAGES.length-1;
   if(cleared){P.cleared.push(P.stage);P.lvd=P.lvd||{};P.lvd[today()]=1}   /* 12/18: きょう クリアした 日（保護者への「Lv〜に アップ」） */
   save();$('#q').hidden=true;renderProg();
   const r=$('#result');r.hidden=false;
   const islandDone=cleared&&STAGES.every((s,i)=>s.p!==cur().p||P.cleared.includes(i));
   r.innerHTML=(cleared?`<div class="badge st" style="background:var(${PH[cur().p][2]})">${P.stage+1}</div><h2>ステージ ${P.stage+1} クリア！</h2><p>${cur().name} が じぶんのものに なった。</p>${islandDone?`<h2 style="color:var(${PH[cur().p][2]})">${ISLAND[cur().p]} の メダル！</h2>`:''}<p>ぱっと見で 見えた しき　${seenCount()} / 81</p><hr style="border:none;border-top:2px dashed var(--line)">`:'')+
   `<div class="badge ${kind}">${name}</div><h2>${msg}</h2><p>ぱっと見 ${n} こ ／ かたまり ${SET-n} こ</p>
-  <div class="shelf"><span><i class="g"></i>${P.badges.g}</span><span><i class="s"></i>${P.badges.s}</span><span><i class="b"></i>${P.badges.b}</span></div>${RANK.card(P.stage)}<div id="dtBox"></div>${atGoal?`<h2 style="color:var(--accent)">きょうの かだいは おしまい</h2><p>ゴールの ステージ ${gl+1} まで できた！<br>つづきは 先生と きめよう。まえの ステージの ふくしゅうは 「ちず」から できるよ。</p>`:''}
-  <button class="btn" id="nextSet" style="font-size:1.2rem">${canNext?'つぎの ステージへ':atGoal?'もういちど（ふくしゅう）':'つぎの 10もん'}</button>${canNext?'<button class="btn ghost" id="sameSet" style="margin-left:8px">もういちど</button>':''}`;
+  <div class="shelf"><span><i class="g"></i>${P.badges.g}</span><span><i class="s"></i>${P.badges.s}</span><span><i class="b"></i>${P.badges.b}</span></div>${RANK.card(P.stage)}<div id="dtBox"></div>
+  <button class="btn" id="nextSet" style="font-size:1.2rem">${canNext?'つぎの ステージへ':'つぎの 10もん'}</button>${canNext?'<button class="btn ghost" id="sameSet" style="margin-left:8px">もういちど</button>':''}`;
   if(window.DARTS&&db&&TOKEN)DARTS.resultBox($('#dtBox'),'kuku_'+P.stage,kind);
   $('#nextSet').onclick=()=>{
     setRes=[];
@@ -1125,7 +1121,7 @@ $('#mapBack').onclick=()=>showOnly('play');
 const ISLAND=['5のしま','ちいさな絵のしま','3のしま','4のしま','入れかえのしま','大きいだんのしま','しあげのしま'];
 function renderMap(){
   const n=seenCount();$('#seenNum').textContent=`${n} / 81`;$('#seenFill').style.width=(n/81*100)+'%';
-  const m=$('#mapBody');m.innerHTML='';const maxOpen=(m0=>goalTo()!=null?Math.min(m0,Math.max(goalTo(),P.stage)):m0)(Math.max(P.stage,...P.cleared.map(x=>x+1),0));
+  const m=$('#mapBody');m.innerHTML='';const maxOpen=Math.max(P.stage,...P.cleared.map(x=>x+1),0);
   PH.forEach((ph,pi)=>{
     const ids=STAGES.map((s,i)=>s.p===pi?i:-1).filter(i=>i>=0);
     const allDone=ids.every(i=>P.cleared.includes(i));
@@ -1244,7 +1240,7 @@ function renderAdult(){
   const opts=STAGES.map((s,i)=>`<option value="${i}" ${i===P.stage?'selected':''}>${i+1} ${s.name}</option>`).join('');
   a.innerHTML=`<div class="cap">おとな用　${ME?`いまの子: <b>${esc(ME.nick)}</b>（${esc(CUR||'')}）　`:''}版 ${VER}</div>
   <div class="cap" style="margin-top:4px">　5=5のかたまり ⑩=合体 ←=ほどく ÷=10を2つに</div>
-  <p>なまえ <input id="nameIn" value="${esc(P.name)}" style="width:8em">　ぱっと見の制限（3つ入れるまで）<input type="number" id="lim" min="1" max="20" step="0.5" value="${P.limit}" style="width:4em">秒　達人（自動化）の めやす <input type="number" id="rkT" min="1" max="10" step="0.5" value="${kukuT()}" style="width:4em">秒　｜　ステージ <select id="jump">${opts}</select>${ME&&TOKEN?`　｜　ゴール <select id="goalSel"><option value="">なし（さいごまで）</option>${STAGES.map((s,i)=>`<option value="${i}" ${goalTo()===i?'selected':''}>${i+1} ${s.name}</option>`).join('')}</select> <span id="goalMsg" style="font-size:.85rem"></span>`:''}</p>
+  <p>なまえ <input id="nameIn" value="${esc(P.name)}" style="width:8em">　ぱっと見の制限（3つ入れるまで）<input type="number" id="lim" min="1" max="20" step="0.5" value="${P.limit}" style="width:4em">秒　達人（自動化）の めやす <input type="number" id="rkT" min="1" max="10" step="0.5" value="${kukuT()}" style="width:4em">秒　｜　ステージ <select id="jump">${opts}</select></p>
   ${CUR?`<p>この子の URL（べつの端末でも これを ひらけば つづき）<div class="codebox">${kidURL(CUR)}</div><div class="pbar"><a class="btn ghost sm" href="${lineShare('九九ラボ '+(ME?ME.nick:'')+' さんの URL\n'+kidURL(CUR))}" target="_blank" rel="noopener" style="text-decoration:none">LINE で 送る</a><button class="btn ghost sm" id="hoCopy">コピー</button></div></p>`:''}
   <div class="pbar"><button class="btn sm" id="repBtn">おうちへ（連絡・A4）</button><button class="btn ghost sm" id="hwBtn">このステージの宿題を印刷</button><button class="btn ghost sm" id="hwBtn2">宿題 3 枚（前後のステージも）</button></div>
   <p>このステージの式（${cur().review?'まとめ: 各1回':'各2回連続'}のぱっと見でクリア）</p><div class="chips">${chips}</div>
@@ -1261,8 +1257,6 @@ function renderAdult(){
   $('#repBtn').onclick=()=>{renderReport();showOnly('rep')};
   $('#hwBtn').onclick=()=>printHTML(homeworkSheet(P.stage));
   $('#hwBtn2').onclick=()=>printHTML([P.stage-1,P.stage,P.stage+1].filter(i=>i>=0&&i<STAGES.length).map(homeworkSheet).join(''));
-  const gs=$('#goalSel');if(gs)gs.onchange=async e=>{const v=e.target.value,g=v===''?null:{to:+v,at:Date.now()};
-    try{await db.collection('users').doc(TOKEN).update({goal:g});ME.goal=g;$('#goalMsg').textContent='きめました'}catch(er){$('#goalMsg').textContent='失敗: '+(er.code||er.message)}};
   $('#jump').onchange=e=>{P.stage=+e.target.value;delete P.lvup;delete P.fix;setRes=[];save();start()};
   $('#resetAll').onclick=()=>{P={limit:P.limit,stage:0,cleared:[],sp:{},weak:{},hist:[],badges:{g:0,s:0,b:0}};setRes=[];save();start()};
 }

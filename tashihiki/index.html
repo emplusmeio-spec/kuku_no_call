@@ -759,7 +759,7 @@ const COL={users:'tashihiki_users',invites:'tashihiki_invites',board:'tashihiki_
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const BLOG='https://empmeio.blogspot.com';
 const APP='たしひきラボ';
-const VER='12/28d';
+const VER='12/30a';
 const SITE=location.origin+location.pathname;
 const LS={p:'tashihiki-v1',token:'tashihiki-token',kids:'tashihiki-kids'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -886,13 +886,13 @@ function registerScreen(code,inv,claimed){
         $('#gateErr').textContent='とうろくに しっぱいしました。電波を たしかめて もういちど。';$('#regBtn').disabled=false;return}
     }
     const root=inv.by==='teacher'?code:(inv.root||code);
-    P=fresh();P.name=nick;P.needPlace=true;P.lay=18;const g0=inv.goal||null,s0=inv.start!=null?inv.start:null;   /* 12/17: 先生が 先に きめた ゴール・はじめ */
+    P=fresh();P.name=nick;P.needPlace=true;P.lay=18;const s0=inv.start!=null?inv.start:null;   /* 12/17: 先生が 先に きめた はじめ */
     if(s0!=null){delete P.needPlace;P.placeAuto=1;P.placed={at:Date.now(),start:s0,by:'teacher'};P.dartFrom=s0;P.stage=s0;for(let i=0;i<s0;i++)P.cleared.push(i)}   /* 11/27 18:13 ボス「レベルテスト必須にして」: 登録したら まず レベル チェック */
     try{
-      await db.collection(COL.users).doc(token).set({nick,code:my,inv:code,root,progress:P,goal:g0,stage:P.stage,seen:0,cleared:0,created:ts,updated:ts});
+      await db.collection(COL.users).doc(token).set({nick,code:my,inv:code,root,progress:P,goal:null,stage:P.stage,seen:0,cleared:0,created:ts,updated:ts});
       await db.collection(COL.invites).doc(my).set({by:'user',parent:code,root,nick,created:ts}); // みんなの様子 用
     }catch(e){claimed=token;$('#gateErr').textContent='とうろくに しっぱいしました。電波を たしかめて もういちど。';$('#regBtn').disabled=false;return}
-    TOKEN=token;ME={nick,code:my,inv:code,root,goal:g0};CUR=code;lsSet(LS.token,token);setRes=[];
+    TOKEN=token;ME={nick,code:my,inv:code,root};CUR=code;lsSet(LS.token,token);setRes=[];
     save();boardSave();showOnly('play');start();dartsStart();
   };
 }
@@ -1037,9 +1037,9 @@ async function teacherScreen(){
       html+=`<div class="rep"><h3>${esc(r.label||'（メモなし）')}　<span class="mt" style="font-weight:400;color:var(--muted)">コード ${esc(r.id)}　${countBranch(r.id)} 人　${fmt(r.created)}</span> <span style="float:right"><button class="btn ghost sm stopBtn" data-c="${esc(r.id)}">URLを止める</button> <button class="btn ghost sm hideBtn" data-c="${esc(r.id)}">隠す</button></span></h3><div class="codebox">${inviteURL(r.id)}</div><ul class="tree">${rootNode(r.id)}</ul></div>`});
     const orphan=users.filter(u=>!invites.some(i=>i.id===u.inv));
     if(orphan.length)html+=`<div class="rep"><h3>招待元が不明</h3><ul class="tree">${orphan.map(u=>`<li><span class="nm">${esc(u.nick)}</span><span class="mt">${umeta(u)}</span></li>`).join('')}</ul></div>`;
-    html+=`<div class="rep"><h3>一覧（最終利用順）</h3><div class="tbl"><table class="tt"><tr><th>ニックネーム</th><th>枝</th><th>ステージ</th><th>できた</th><th>最終</th><th>今日の正解</th><th>この子の URL</th><th>飛び級・レベルチェック</th></tr>${users.sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0)).map(u=>`<tr><td>${esc(u.nick)}</td><td>${esc(u.root||'')}</td><td>${(u.stage||0)+1}</td><td>${u.seen||0}/${SEENTOTAL}</td><td>${fmt(u.updated)}</td><td>${ok50(u)}</td><td><button class="btn ghost sm hoBtn" data-u="${esc(urlOf(u))}">コピー</button> <a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="${lineShare(`${APP} ${u.nick} さんの URL（家族以外に送らない）\n${urlOf(u)}`)}">LINE</a><br><span style="font-size:.8rem">保護者LINE</span> <input class="plIn" data-t="${esc(u.id)}" value="${esc(u.pline||'')}" placeholder="LINE名・ID か チャットURL" style="font-size:.85rem;width:12em"> <button class="btn ghost sm plBtn" data-t="${esc(u.id)}">登録</button></td><td><select class="jSel" data-t="${esc(u.id)}" style="font-size:.85rem">${STAGES.map((st,i)=>`<option value="${i}" ${i===(u.stage||0)?'selected':''}>Lv.${i+1} ${esc(st.name)}</option>`).join('')}</select> <button class="btn sm jBtn" data-t="${esc(u.id)}">移動</button> <button class="btn ghost sm pBtn" data-t="${esc(u.id)}">レベルチェック</button><br><span style="font-size:.8rem">ゴール</span> <select class="gSel" data-t="${esc(u.id)}" style="font-size:.85rem"><option value="">なし（さいごまで）</option>${STAGES.map((st,i)=>`<option value="${i}" ${u.goal&&u.goal.to===i?'selected':''}>Lv.${i+1} ${esc(st.name)}</option>`).join('')}</select> <button class="btn sm gBtn" data-t="${esc(u.id)}">ゴールに する</button></td></tr>`).join('')}${(()=>{const un=invites.filter(i=>i.by==='teacher'&&!i.uid&&!i.cands&&!i.hidden&&!i.stopped);if(!un.length)return '';const opt=(sel,none)=>(none?`<option value="">${none}</option>`:'')+STAGES.map((st,i)=>`<option value="${i}" ${sel===i?'selected':''}>Lv.${i+1} ${esc(st.name)}</option>`).join('');
-      /* 12/17 ボス: まだ 使って いない URL でも 先に ゴール・はじめの レベルを 決められる（invites.goal / invites.start。登録の とき その子へ うつす） */
-      return `<tr><th colspan="8" style="text-align:left;padding-top:14px">まだ 使って いない URL（先に 決めて おける）</th></tr>`+un.map(i=>`<tr><td>（未使用）${esc(i.label||'')}</td><td>${esc(i.id)}</td><td colspan="5"></td><td><span style="font-size:.8rem">はじめ</span> <select class="isSel" data-c="${esc(i.id)}" style="font-size:.85rem">${opt(i.start!=null?i.start:null,'レベルチェックで きめる')}</select><br><span style="font-size:.8rem">ゴール</span> <select class="igSel" data-c="${esc(i.id)}" style="font-size:.85rem">${opt(i.goal?i.goal.to:null,'なし（さいごまで）')}</select> <button class="btn sm igBtn" data-c="${esc(i.id)}">きめる</button></td></tr>`).join('')})()}</table></div><p class="mt" style="color:var(--muted);font-size:.8rem">レベルチェック: 押すと、その子が次にアプリを開いたとき、学年を選んで開始レベルを決めるテスト（10問×3回以上）が始まります。<br>飛び級: 選んだステージへ移し、それより前をクリア扱いにします。子どもの端末には、次にアプリを開いたとき（または次の10問の始め）に反映されます。<br>この子の URL はその子の鍵です（どの端末でも これを ひらけば つづき）。保護者本人にだけ送ってください。</p></div></div>`;
+    html+=`<div class="rep"><h3>一覧（最終利用順）</h3><div class="tbl"><table class="tt"><tr><th>ニックネーム</th><th>枝</th><th>ステージ</th><th>できた</th><th>最終</th><th>今日の正解</th><th>この子の URL</th><th>飛び級・レベルチェック</th></tr>${users.sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0)).map(u=>`<tr><td>${esc(u.nick)}</td><td>${esc(u.root||'')}</td><td>${(u.stage||0)+1}</td><td>${u.seen||0}/${SEENTOTAL}</td><td>${fmt(u.updated)}</td><td>${ok50(u)}</td><td><button class="btn ghost sm hoBtn" data-u="${esc(urlOf(u))}">コピー</button> <a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="${lineShare(`${APP} ${u.nick} さんの URL（家族以外に送らない）\n${urlOf(u)}`)}">LINE</a><br><span style="font-size:.8rem">保護者LINE</span> <input class="plIn" data-t="${esc(u.id)}" value="${esc(u.pline||'')}" placeholder="LINE名・ID か チャットURL" style="font-size:.85rem;width:12em"> <button class="btn ghost sm plBtn" data-t="${esc(u.id)}">登録</button></td><td><select class="jSel" data-t="${esc(u.id)}" style="font-size:.85rem">${STAGES.map((st,i)=>`<option value="${i}" ${i===(u.stage||0)?'selected':''}>Lv.${i+1} ${esc(st.name)}</option>`).join('')}</select> <button class="btn sm jBtn" data-t="${esc(u.id)}">移動</button> <button class="btn ghost sm pBtn" data-t="${esc(u.id)}">レベルチェック</button></td></tr>`).join('')}${(()=>{const un=invites.filter(i=>i.by==='teacher'&&!i.uid&&!i.cands&&!i.hidden&&!i.stopped);if(!un.length)return '';const opt=(sel,none)=>(none?`<option value="">${none}</option>`:'')+STAGES.map((st,i)=>`<option value="${i}" ${sel===i?'selected':''}>Lv.${i+1} ${esc(st.name)}</option>`).join('');
+      /* 12/17 ボス: まだ 使って いない URL でも 先に はじめの レベルを 決められる（invites.start。登録の とき その子へ うつす） */
+      return `<tr><th colspan="8" style="text-align:left;padding-top:14px">まだ 使って いない URL（先に 決めて おける）</th></tr>`+un.map(i=>`<tr><td>（未使用）${esc(i.label||'')}</td><td>${esc(i.id)}</td><td colspan="5"></td><td><span style="font-size:.8rem">はじめ</span> <select class="isSel" data-c="${esc(i.id)}" style="font-size:.85rem">${opt(i.start!=null?i.start:null,'レベルチェックで きめる')}</select> <button class="btn sm igBtn" data-c="${esc(i.id)}">きめる</button></td></tr>`).join('')})()}</table></div><p class="mt" style="color:var(--muted);font-size:.8rem">レベルチェック: 押すと、その子が次にアプリを開いたとき、学年を選んで開始レベルを決めるテスト（10問×3回以上）が始まります。<br>飛び級: 選んだステージへ移し、それより前をクリア扱いにします。子どもの端末には、次にアプリを開いたとき（または次の10問の始め）に反映されます。<br>この子の URL はその子の鍵です（どの端末でも これを ひらけば つづき）。保護者本人にだけ送ってください。</p></div></div>`;
     /* 12/7 ボス: 毎日の とりくみが わかる 折れ線グラフ（点の 上に その日の 問題数）。先生用 */
     html+=`<div class="rep" id="dayPanel"><h3>毎日の とりくみ（グラフ）</h3><div class="pbar"><select id="daySel" style="font-size:1rem;flex:1">${users.slice().sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0)).map(u=>`<option value="${esc(u.id)}">${esc(u.nick)}（${esc(u.root||'')}）</option>`).join('')}</select><select id="dayLen" style="font-size:1rem"><option value="14">2週間</option><option value="30" selected>30日</option><option value="60">60日</option></select><button class="btn sm" id="dayGo">表示</button></div><div id="dayOut"></div></div>`;
     html+=`<div class="rep" id="logPanel"><h3>解答ログ（どこが 重い・軽い）</h3><p class="mt" style="color:var(--muted);font-size:.8rem">1もんごとの きろく（11/23 から）。レベル番号は 記録した ときの 版の もの。</p><div class="pbar"><button class="btn sm" id="logLoad">集計する</button><button class="btn ghost sm" id="logCsv" hidden>CSV ダウンロード</button></div><div id="logOut"></div></div>`;
@@ -1058,13 +1058,10 @@ async function teacherScreen(){
       try{await db.collection(COL.invites).doc(b.dataset.c).update({hidden:h});dashboard()}catch(e){b.textContent='失敗: '+(e.code||e.message);b.disabled=false}});$('#tOut').onclick=()=>fbAuth.signOut();
     document.querySelectorAll('.jBtn').forEach(b=>b.onclick=async()=>{const sel=document.querySelector(`.jSel[data-t="${b.dataset.t}"]`),to=+sel.value;b.disabled=true;
       try{await db.collection(COL.users).doc(b.dataset.t).update({jump:{to,at:Date.now()},stage:to});b.textContent='移動しました'}catch(e){b.textContent='失敗';b.disabled=false}});
-    /* 12/16 ボス「終わりを 決めないと ずっと やり続ける」: 子ごとの ゴール users.goal={to,at}（to は 0はじまり。null で なし） */
-    document.querySelectorAll('.igBtn').forEach(b=>b.onclick=async()=>{const c=b.dataset.c,g=document.querySelector(`.igSel[data-c="${c}"]`).value,st=document.querySelector(`.isSel[data-c="${c}"]`).value;b.disabled=true;
-      try{await db.collection(COL.invites).doc(c).update({goal:g===''?null:{to:+g,at:Date.now()},start:st===''?null:+st});b.textContent='きめました'}catch(e){b.textContent='失敗: '+(e.code||e.message);b.disabled=false}});
+    document.querySelectorAll('.igBtn').forEach(b=>b.onclick=async()=>{const c=b.dataset.c,st=document.querySelector(`.isSel[data-c="${c}"]`).value;b.disabled=true;
+      try{await db.collection(COL.invites).doc(c).update({start:st===''?null:+st});b.textContent='きめました'}catch(e){b.textContent='失敗: '+(e.code||e.message);b.disabled=false}});
     document.querySelectorAll('.plBtn').forEach(b=>b.onclick=async()=>{const v=document.querySelector(`.plIn[data-t="${b.dataset.t}"]`).value.trim();b.disabled=true;
       try{await db.collection(COL.users).doc(b.dataset.t).update({pline:v||null});b.textContent='登録しました'}catch(e){b.textContent='失敗';b.disabled=false}});
-    document.querySelectorAll('.gBtn').forEach(b=>b.onclick=async()=>{const v=document.querySelector(`.gSel[data-t="${b.dataset.t}"]`).value;b.disabled=true;
-      try{await db.collection(COL.users).doc(b.dataset.t).update({goal:v===''?null:{to:+v,at:Date.now()}});b.textContent='きめました'}catch(e){b.textContent='失敗';b.disabled=false}});
     document.querySelectorAll('.pBtn').forEach(b=>b.onclick=async()=>{b.disabled=true;
       try{await db.collection(COL.users).doc(b.dataset.t).update({place:{at:Date.now()}});b.textContent='指定しました'}catch(e){b.textContent='失敗';b.disabled=false}});
     document.querySelectorAll('.hoBtn').forEach(b=>b.onclick=()=>{const u=b.dataset.u;navigator.clipboard?.writeText(u).then(()=>{b.textContent='コピーしました';setTimeout(()=>b.textContent='コピー',1500)}).catch(()=>{})});
@@ -1484,7 +1481,7 @@ function barStart(){ensureMeter();const timed=(MODE==='normal'&&cur().kind==='na
   b.style.transition=`width ${ms}ms linear`;b.style.width='0%';clearTimeout(TBAR._t);TBAR._t=setTimeout(()=>TBAR.classList.add('over'),ms)}
 function barStop(){if(!TBAR)return;const b=TBAR.querySelector('i');b.style.width=getComputedStyle(b).width;b.style.transition='none';clearTimeout(TBAR._t)}
 /* 12/28 ボス「その日までの 目標が アプリで わかるように」: 宿題の 1日の 課題 users.hw={base,steps:[{d:'2026-12-27',n:3},…]}。
-   base＝はじまる 前に クリアして いた レベル、steps＝その日（d）から 1日 n レベル。きょうの もくひょう＝base＋きょうまでの 合計（見せるだけ。先生の ゴールとは べつ） */
+   base＝はじまる 前に クリアして いた レベル、steps＝その日（d）から 1日 n レベル。きょうの もくひょう＝base＋きょうまでの 合計（見せるだけ。ここまで きても 止めない） */
 function hwTarget(hw,day,max){
   const st=hw&&Array.isArray(hw.steps)?hw.steps.slice().sort((a,b)=>a.d<b.d?-1:1):[];
   if(!st.length||day<st[0].d)return null;
@@ -1523,8 +1520,7 @@ function renderProg(){
   $('#stageTag').style.background=`var(${PH[cur().p][2]})`;
 }
 function clearMsg(){$('#err').textContent='';$('#verdict').textContent='';$('#verdict').className='verdict';$('#eqline').textContent=''}
-/* 12/16: 先生が きめた ゴール（users.goal.to。0はじまり）。ゴールの レベルに 合格したら その先へは すすまない */
-const goalTo=()=>typeof ME!=='undefined'&&ME&&ME.goal&&ME.goal.to!=null?ME.goal.to:null;
+/* 12/30 ボス「ゴールで 止める いみが ない」: 先生の ゴール（users.goal）は 廃止。のこって いる 値は 読まない */
 /* 先生画面からの 飛び級: users.jump={to,at}。開いたときと 10もんの はじめに たしかめる */
 function applyJump(j){
   if(!j||!(j.at>(P.jumpAt||0)))return false;
@@ -1534,7 +1530,7 @@ function applyJump(j){
 }
 function checkJump(){
   if(!db||!TOKEN)return;
-  db.collection(COL.users).doc(TOKEN).get().then(d=>{if(!d.exists)return;if(ME){ME.goal=d.data().goal||null;ME.hw=d.data().hw||null;renderHw()}const a=applyJump(d.data().jump),b=applyPlace(d.data().place);if(a||b)start()}).catch(()=>{});
+  db.collection(COL.users).doc(TOKEN).get().then(d=>{if(!d.exists)return;if(ME){ME.hw=d.data().hw||null;renderHw()}const a=applyJump(d.data().jump),b=applyPlace(d.data().place);if(a||b)start()}).catch(()=>{});
 }
 function newFactsOf(i){return STAGES[i].facts.slice()}
 function overlay(title,sub,kind,then,btn){
@@ -2700,9 +2696,7 @@ function showResult(){
   /* クリア＝連続8もん（前に クリアした レベルでも 同じ）。とどかなければ「つぎの レベルへ」は 出さない */
   const soft=softNare(),cleared=streakDone();
   if(soft&&!cleared&&streakOf()>=CLEAR_STREAK){P.streak[P.stage]=0;if(P.stall)P.stall[P.stage]=0}   /* 8もん おわったが おそいのが あった → つぎの セットは 0から。8もん つづけて できたので「ていたい」の 数えも 0に もどす（12/28 ボス） */
-  const gl=goalTo(),atGoal=cleared&&gl!=null&&P.stage>=gl;   /* 12/16 ゴールに 合格 → おしまい */
-  const canNext=cleared&&!atGoal&&P.stage<STAGES.length-1;
-  if(atGoal)logAnswer({ev:'goal',lv:P.stage+1,st:P.stage,at:Date.now()});
+  const canNext=cleared&&P.stage<STAGES.length-1;
   if(cleared&&P.stall)P.stall[P.stage]=0;
   if(cleared&&P.cf)P.cf[P.stage]=0;
   if(cleared&&P.teiTo!=null&&P.stage>=P.teiTo)delete P.teiTo;
@@ -2725,7 +2719,7 @@ function showResult(){
   const r=$('#result');r.hidden=false;
   const partDone=cleared&&STAGES.every((s,i)=>s.p!==cur().p||P.cleared.includes(i))&&LEVELS.filter(l=>l[0]===cur().p).length===STAGES.filter(s=>s.p===cur().p).length;
   const lastReady=P.stage>=STAGES.length-1;
-  r.innerHTML=(cleared?`<div class="badge st" style="background:var(${PH[cur().p][2]})">${P.stage+1}</div><h2>Lv.${P.stage+1} クリア！</h2><p>${esc(cur().name)} が じぶんのものに なった。</p>${partDone?`<h2 style="color:var(${PH[cur().p][2]})">${ISLAND[cur().p]} の メダル！</h2>`:''}${atGoal?`<h2 style="color:#2a9d5c">🎉 きょうの かだいは おしまい</h2><p>せんせいに しらせてね。<br>（ゴールの Lv.${gl+1} まで できたよ。まえの レベルの ふくしゅうは できるよ）</p>`:lastReady?'<p>つぎの レベルは じゅんび中。</p>':''}<hr style="border:none;border-top:2px dashed var(--line)">`:'')+
+  r.innerHTML=(cleared?`<div class="badge st" style="background:var(${PH[cur().p][2]})">${P.stage+1}</div><h2>Lv.${P.stage+1} クリア！</h2><p>${esc(cur().name)} が じぶんのものに なった。</p>${partDone?`<h2 style="color:var(${PH[cur().p][2]})">${ISLAND[cur().p]} の メダル！</h2>`:''}${lastReady?'<p>つぎの レベルは じゅんび中。</p>':''}<hr style="border:none;border-top:2px dashed var(--line)">`:'')+
   `<h2>${cleared?(soft?'8もん へいきんで クリア！':'8もん れんぞく！'):soft&&setRes.length>=CLEAR_STREAK?'へいきんの はやさが あと すこし！':'れんぞく さいこう '+run+' もん'}</h2>
   ${cur().kind==='nare'?RANK.card(P.stage):''}<div id="dtBox"></div>
   <button class="btn" id="nextSet" style="font-size:1.2rem">${canNext?'つぎの レベルへ':'もういちど ちょうせん する？'}</button>${canNext?'<button class="btn ghost" id="sameSet" style="margin-left:8px">もういちど</button>':''}<div style="margin-top:10px"><button class="btn ghost" id="resKiroku">きろくを みる</button></div>`;
@@ -2764,7 +2758,7 @@ $('#mapBtn').onclick=()=>{renderMap();$('#invBox').hidden=true;showOnly('map')};
 $('#mapBack').onclick=()=>{showOnly('play')};
 function renderMap(){
   const n=seenCount();$('#seenNum').textContent=`${n} / ${SEENTOTAL}`;$('#seenFill').style.width=(n/SEENTOTAL*100)+'%';
-  const m=$('#mapBody');m.innerHTML=FREE?'<div class="rep" style="margin:0"><b>見本モード</b>：どのレベルも えらべます。丸を おすと そのレベルが はじまります。<div style="margin-top:8px"><button class="btn" id="freePlace">レベル チェックを うける</button>　<small>開始レベルを 決める テスト（見本では ダーツは つきません）</small></div></div>':'';if(FREE)$('#freePlace').onclick=()=>{delete P.screen;P.needPlace=true;setRes=[];save();showOnly('play');start()};const maxOpen=(m0=>goalTo()!=null?Math.min(m0,Math.max(goalTo(),P.stage)):m0)(Math.max(P.stage,...P.cleared.map(x=>x+1),0));
+  const m=$('#mapBody');m.innerHTML=FREE?'<div class="rep" style="margin:0"><b>見本モード</b>：どのレベルも えらべます。丸を おすと そのレベルが はじまります。<div style="margin-top:8px"><button class="btn" id="freePlace">レベル チェックを うける</button>　<small>開始レベルを 決める テスト（見本では ダーツは つきません）</small></div></div>':'';if(FREE)$('#freePlace').onclick=()=>{delete P.screen;P.needPlace=true;setRes=[];save();showOnly('play');start()};const maxOpen=Math.max(P.stage,...P.cleared.map(x=>x+1),0);
   PH.forEach((ph,pi)=>{
     const ids=LEVELS.map((l,i)=>l[0]===pi?i:-1).filter(i=>i>=0);
     const ready=ids.filter(i=>i<STAGES.length);

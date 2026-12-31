@@ -551,7 +551,7 @@ const FB_CONFIG={apiKey:"AIzaSyCwFcL6Zsizljlu-xjph0cQSWCMhjysOV4",authDomain:"ku
 const COL={users:'jissen_users',invites:'jissen_invites'};
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const APP='実践計算ラボ';
-const VER='12/28a';
+const VER='12/31a';
 const SITE=location.origin+location.pathname;
 const LS={p:'jissen-v1',token:'jissen-token'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -686,8 +686,10 @@ function key(k){if(locked)return;const f=fields[active];if(!f)return;
     const nx=fields.findIndex((g,j)=>g.dataset.v!==expOf(j));
     if(nx<0)return submit();setActive(nx)}
 }
-function barStart(sec){const b=$('#tbar');clearTimeout(barT);if(!sec){b.hidden=true;return}b.hidden=false;const i=b.querySelector('i');i.style.transition='none';i.style.width='100%';i.className='';void i.offsetWidth;i.style.transition=`width ${sec}s linear`;i.style.width='0%';barT=setTimeout(()=>i.className='over',sec*1000)}
-function barStop(){const i=$('#tbar i');i.style.width=getComputedStyle(i).width;i.style.transition='none';clearTimeout(barT)}
+/* バーは JS で 動かす（CSS の transition だと、端末の「アニメーションを へらす」設定で はじめから 空に なる） */
+function barStart(sec){const b=$('#tbar');clearInterval(barT);if(!sec){b.hidden=true;return}b.hidden=false;const i=b.querySelector('i'),t0=performance.now();i.className='';i.style.width='100%';
+  barT=setInterval(()=>{const left=1-(performance.now()-t0)/(sec*1000);i.style.width=Math.max(0,left*100)+'%';if(left<=0){i.className='over';clearInterval(barT)}},50)}
+function barStop(){clearInterval(barT)}
 const same=(v,a)=>v!==''&&Math.abs(parseFloat(v)-a)<1e-9;
 function submit(){
   locked=true;$('#pad').classList.add('locked');barStop();

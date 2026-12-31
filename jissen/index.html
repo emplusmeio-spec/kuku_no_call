@@ -35,6 +35,8 @@ button{font-family:inherit;touch-action:manipulation;-webkit-user-select:none;us
 button:focus-visible{outline:3px solid var(--dot);outline-offset:2px}
 .topbar{display:flex;align-items:center;gap:6px;min-height:36px;margin-bottom:4px}
 .topbar .sp{flex:1}
+.hwbar{text-align:center;font-weight:700;font-size:.92rem;line-height:1.35;border-radius:12px;padding:4px 10px;margin:0 0 6px;background:#fff4d6;color:#5a4300;border:2px solid #f2c14e}
+.hwbar.ok{background:#e2f6ea;color:#1d6b41;border-color:#5dbb86}
 .stageTag{font-family:var(--font-display);font-weight:900;font-size:.85rem;border-radius:999px;padding:4px 10px;color:#2b2a33;background:var(--ten);max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who{font-family:var(--font-display);font-weight:900;font-size:.9rem;max-width:7em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who:empty{display:none}
@@ -304,6 +306,7 @@ button:focus-visible{outline:3px solid var(--dot);outline-offset:2px}
   <span class="progress" id="progress"></span>
   <button class="btn ghost sm" id="adultBtn">おとな</button>
 </div>
+<div class="hwbar noprint" id="hwBar" hidden></div>
 <div id="play">
   <div class="prog" id="prog"></div>
   <div id="q">
@@ -551,7 +554,7 @@ const FB_CONFIG={apiKey:"AIzaSyCwFcL6Zsizljlu-xjph0cQSWCMhjysOV4",authDomain:"ku
 const COL={users:'jissen_users',invites:'jissen_invites'};
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const APP='実践計算ラボ';
-const VER='12/31a';
+const VER='12/31b';
 const SITE=location.origin+location.pathname;
 const LS={p:'jissen-v1',token:'jissen-token'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -592,8 +595,25 @@ function applyJump(j){
 /* ゴールが のびた とき など: クリア済みの 段に いたら つぎへ（ちずで えらんだ ときは しない） */
 function settle(){const g=goalTo();if(FREE||P.run)return;   /* 12/25: ランの とちゅうは とばさない（通しで やる） */
   while(P.cleared.includes(P.stage)&&P.stage<ISL_LAST(ISL(P.stage))&&(g==null||P.stage<g))P.stage++}
+/* 12/31 ボス「1日の 課題数を 一か所で」: 宿題の 1日の 課題 users.hw={s0:{base,steps:[{d:'2027-01-01',n:1},…]},s1:{…}}（s0＝わり算・かけ算、s1＝工夫。単位は 段）。
+   九九・たしひき・よむよむの hw と おなじ 式。きょうの もくひょう＝base＋きょうまでの 合計（見せるだけ。止めない）。進捗管理の「ラボの進み」が 書く */
+function hwTarget(hw,day,max){
+  const st=hw&&Array.isArray(hw.steps)?hw.steps.slice().sort((a,b)=>a.d<b.d?-1:1):[];
+  if(!st.length||day<st[0].d)return null;
+  let t=+hw.base||0;const D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5;
+  st.forEach((x,i)=>{const to=i+1<st.length&&st[i+1].d<=day?D(st[i+1].d):D(day)+1;if(x.d<=day)t+=(+x.n||0)*(to-D(x.d))});
+  return Math.min(t,max);
+}
+const danDone=k=>(lapK(k)-1)*islN(k)+Math.max(0,...P.cleared.filter(i=>ISL(i)===k).map(i=>i-ISL_FIRST(k)+1));   /* クリアずみの いちばん 上の 段 */
+function renderHw(){
+  const b=$('#hwBar'),k=ISL(P.stage),t=ME&&!FREE?hwTarget((ME.hw||{})['s'+k],today(),LAPS*islN(k)):null;
+  b.hidden=t==null||document.querySelector('.topbar').hidden;if(b.hidden)return;
+  const left=t-danDone(k);
+  b.className='hwbar noprint'+(left>0?'':' ok');
+  b.innerHTML=left>0?`きょうの もくひょう：<b>${PH[k][1]} ${t}段</b> を クリア（あと ${left}）`:`きょうの もくひょう <b>${PH[k][1]} ${t}段</b> たっせい！`;
+}
 function checkJump(){if(!db||!TOKEN)return;
-  db.collection(COL.users).doc(TOKEN).get().then(d=>{if(!d.exists)return;const x=d.data();const g0=goalTo();if(ME)ME.goal=x.goal||null;const st0=P.stage;if(applyJump(x.jump)){start();return}if(goalTo()!==g0){settle();if(P.stage!==st0){save();start()}}}).catch(()=>{})}
+  db.collection(COL.users).doc(TOKEN).get().then(d=>{if(!d.exists)return;const x=d.data();const g0=goalTo();if(ME){ME.goal=x.goal||null;ME.hw=x.hw||null;renderHw()}const st0=P.stage;if(applyJump(x.jump)){start();return}if(goalTo()!==g0){settle();if(P.stage!==st0){save();start()}}}).catch(()=>{})}
 
 /* ===== 10もんの セット ===== */
 let SETQ=null,setRes=[],CUR=null,qStart=0,fields=[],active=0,LASTKEY=null,locked=false,barT=null;
@@ -792,7 +812,7 @@ addEventListener('keydown',e=>{if($('#q').hidden||$('#play').hidden||document.qu
 /* 12/25 ボス: どの 画面も エンターで つぎへ（けっか→つづける、ゴール→もういちど、ちず→もどる） */
 addEventListener('keydown',e=>{if(e.key!=='Enter'||document.querySelector('.ovl'))return;const t=e.target;if(t&&/INPUT|SELECT|TEXTAREA/.test(t.tagName))return;
   const b=!$('#play').hidden&&!$('#result').hidden?($('#rsNext')||$('#gpAgain')):!$('#map').hidden?$('#mapBack'):null;if(b){e.preventDefault();b.click()}});
-function showOnly(id){['play','map','gate','teacher'].forEach(x=>$('#'+x).hidden=x!==id);document.querySelector('.topbar').hidden=(id==='gate'||id==='teacher')}
+function showOnly(id){['play','map','gate','teacher'].forEach(x=>$('#'+x).hidden=x!==id);document.querySelector('.topbar').hidden=(id==='gate'||id==='teacher');renderHw()}
 function gate(html){$('#gateBody').innerHTML=`<div class="gate">${html}<p class="note" style="margin-top:16px;font-size:.75rem;color:var(--muted)">版 ${VER}</p></div>`;showOnly('gate')}
 
 /* ===== 子どもの 入り口（たしひきラボと 同じ: ?i=コード） ===== */

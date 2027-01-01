@@ -537,6 +537,13 @@ function redoRoute(st,missSt){const k=ISL(st),need=new Set(TAGS[st]||[]);(missSt
   const pri=[...new Set((missSt||[]).filter(x=>x<st&&ISL(x)===k))].sort((a,b)=>b-a);
   const near=STAGES.map((_,i)=>i).filter(i=>i<st&&ISL(i)===k&&!pri.includes(i)&&(TAGS[i]||[]).some(t=>need.has(t))).sort((a,b)=>b-a);
   return [...pri,...near].slice(0,3).sort((a,b)=>a-b).concat([st])}
+/* ===== 1/1 ボス: 特訓モード。不合格の 段を 合格するまで くりかえす（えらべる）。合格しても 昇段しない（クリア・段位・やりなおしの 道・ストップは そのまま、つぎの かいに もちこし）
+   P.tk={st,back,d}: 特訓中の 段と もとの 段（P.stage は 特訓中だけ st に する） */
+const tkOn=()=>!!(P.tk&&P.tk.d===today());
+function tkStart(st){if(P.tk)tkEnd();P.tk={st,back:P.stage,d:today(),n:0};P.stage=st;save();start()}
+function tkEnd(){if(!P.tk)return;P.stage=P.tk.back;delete P.tk}
+const tkBtn=k=>{const fa=(P.failAt||[])[k],sk=(P.stopK||[])[k];return fa&&(FREE||(sk&&sk.d===today()))?`<button class="btn" id="tkGo" data-st="${fa.st}">🔥 特訓モード（${danTxt(fa.st)}を 合格するまで）</button>`:''};
+const tkBind=()=>{const b=$('#tkGo');if(b)b.onclick=()=>tkStart(+b.dataset.st)};
 const routeK=k=>{const r=(P.route||[])[k];return r&&r.lap===lapK(k)&&r.list&&r.list.length?r:null};
 
 /* ===== 画面の 部品 ===== */
@@ -554,7 +561,7 @@ const FB_CONFIG={apiKey:"AIzaSyCwFcL6Zsizljlu-xjph0cQSWCMhjysOV4",authDomain:"ku
 const COL={users:'jissen_users',invites:'jissen_invites'};
 const TEACHER_EMAIL='terauchi@em-plus.net';
 const APP='実践計算ラボ';
-const VER='12/31b';
+const VER='1/1a';
 const SITE=location.origin+location.pathname;
 const LS={p:'jissen-v1',token:'jissen-token'};
 let db=null,fbAuth=null,TOKEN=null,ME=null,syncTimer=null;
@@ -635,16 +642,18 @@ function start(){
   showOnly('play');$('#result').hidden=true;$('#q').hidden=false;
   /* ゴールが のびた／ゴールが ない: クリア済みの 段に いたら つぎへ */
   renderTop();
+  if(P.tk&&!tkOn())tkEnd();   /* 日が かわったら 特訓は おわり */
+  if(!tkOn()){
   if(stoppedToday()){stopScreen();return}
   if(!P.run)runBegin(ISL(P.stage));
   if(!FREE&&isAtGoal()&&!P.goalPlay){goalScreen();return}
-  checkJump();
+  checkJump();}
   SETQ=buildSet();setRes=[];RETRY=[];$('#expr').innerHTML='';$('#ans').innerHTML='';$('#qtitle').innerHTML='';$('#explain').hidden=true;$('#tbar').hidden=true;$('#dbg').textContent='';renderProg();intro();
 }
 const isAtGoal=()=>{const g=goalTo();return g!=null&&P.cleared.includes(g)&&P.stage<=g&&P.stage===g};
 function stopScreen(){$('#q').hidden=true;const R=$('#result');R.hidden=false;
-  R.innerHTML=`<div class="badge st" style="background:var(--line)">🌙</div><h2>きょうは ここまで</h2><p>「${esc(PH[ISL(P.stage)][1])}」は また つぎの 日に ちょうせん しよう。<br>${(r=>r?'つぎは やりなおし：'+r.list.map(x=>danTxt(x)).join(' → '):'つぎは '+lapOf()+'周目の さいしょから。')(routeK(ISL(P.stage)))}</p><div class="mapbtns" style="justify-content:center">${(()=>{const o=1-ISL(P.stage);return stoppedK(o)?'':`<button class="btn" id="rsOther">「${esc(PH[o][1])}」を やる</button>`})()}<button class="btn ghost" id="rsMap">ちず</button></div>`;
-  if($('#rsOther'))$('#rsOther').onclick=()=>{runBegin(1-ISL(P.stage));save();start()};
+  R.innerHTML=`<div class="badge st" style="background:var(--line)">🌙</div><h2>きょうは ここまで</h2><p>「${esc(PH[ISL(P.stage)][1])}」は また つぎの 日に ちょうせん しよう。<br>${(r=>r?'つぎは やりなおし：'+r.list.map(x=>danTxt(x)).join(' → '):'つぎは '+lapOf()+'周目の さいしょから。')(routeK(ISL(P.stage)))}</p><div class="mapbtns" style="justify-content:center">${tkBtn(ISL(P.stage))}${(()=>{const o=1-ISL(P.stage);return stoppedK(o)?'':`<button class="btn" id="rsOther">「${esc(PH[o][1])}」を やる</button>`})()}<button class="btn ghost" id="rsMap">ちず</button></div>`;
+  tkBind();if($('#rsOther'))$('#rsOther').onclick=()=>{runBegin(1-ISL(P.stage));save();start()};
   $('#rsMap').onclick=()=>{renderMap();showOnly('map')}}
 function quitScreen(){$('#q').hidden=true;const R=$('#result');R.hidden=false;
   R.innerHTML=`<div class="badge st" style="background:var(--line)">👋</div><h2>おつかれさま</h2><p>つぎに ひらいたら ${danTxt(P.stage)}（${esc(STAGES[P.stage].name)}）から つづきが できるよ。</p><div class="mapbtns" style="justify-content:center"><button class="btn" id="qsGo">やっぱり つづける</button><button class="btn ghost" id="qsMap">ちず</button></div>`;
@@ -655,6 +664,7 @@ function goalScreen(){$('#q').hidden=true;const R=$('#result');R.hidden=false;
   $('#gpAgain').onclick=()=>{P.goalPlay=1;start()};$('#gpMap').onclick=()=>{renderMap();showOnly('map')}}
 /* 段の はじめに: どんな 段か（れい）と、工夫の 段の やくそく */
 function intro(){const S_=STAGES[P.stage];
+  if(tkOn()){overlay('🔥 特訓モード',`<div style="font-size:1.5em;font-weight:900">${danTxt(P.stage)}</div>${esc(S_.name)}<br>合格するまで くりかえすよ。<br><small>合格しても 昇段は つぎの かいに もちこし</small>`,'reach',()=>intro0(),'はじめる');return}
   const fa=(P.failAt||[])[S_.island];
   if(fa&&fa.st===P.stage&&fa.lap===lapOf()){overlay('🔥 リベンジの 段！',`<div style="font-size:1.5em;font-weight:900">${danTxt(P.stage)}</div>前は ここで ストップ。<br><b>きょうは こえて いけるか！？</b>`,'reach',()=>intro0(),'こえるぞ！');return}
   intro0()}
@@ -743,6 +753,12 @@ function endSet(){
   renderProg();$('#q').hidden=true;const R=$('#result');R.hidden=false;
   const n=setRes.filter(r=>r.pass).length,st=P.stage,S_=STAGES[st];
   const md=n>=10?'g':n>=9?'s':n>=clearMin(st)?'b':null;
+  if(tkOn()){const ok=!!md;P.tk.n=(P.tk.n||0)+1;logAnswer({ev:'tokkun',lv:st+1,lap:lapOf(),c:n,pass:ok,at:Date.now()});
+    const miss=setRes.filter(r=>!r.pass),tries=P.tk.n;if(ok)tkEnd();save();
+    R.innerHTML=`<div class="badge ${md||'st'}" ${md?'':'style="background:var(--line)"'}>${md?{g:'金',s:'銀',b:'銅'}[md]:n}</div><h2>${ok?'🔥 特訓 合格！':'特訓 つづけよう'}</h2><p>${n} / ${SET} もん ○（${tries}回目）</p><p>${ok?`よく がんばった！ 昇段は つぎの かいに もちこし。<br>つぎに ひらいたら ${danTxt(P.stage)}から。`:`${clearMin(st)}もん ${clearMin(st)===SET?'ぜんぶ':'いじょう'} ○で 合格。もう1回 いこう！`}</p>
+    ${miss.length?`<div class="rep" style="text-align:left"><h3>まちがえた・時間が かかった 問題</h3>${miss.map(r=>`<div class="mrow">${r.q}＝<b>${r.rem?r.ans[0]+' あまり '+r.ans[1]:r.ans[0]}</b>${r.ok?' <small>（正解・時間）</small>':''}${r.trick?`<div class="tk">工夫：${r.trick}</div>`:r.trap?'<div class="tk">工夫できない 問題</div>':''}</div>`).join('')}</div>`:''}
+    <div class="mapbtns" style="justify-content:center">${ok?'':'<button class="btn" id="rsNext">もう1回</button><button class="btn ghost" id="tkStop">特訓を やめる</button>'}<button class="btn ghost" id="rsMap">ちず</button></div>`;
+    if($('#rsNext'))$('#rsNext').onclick=()=>start();if($('#tkStop'))$('#tkStop').onclick=()=>{tkEnd();save();start()};$('#rsMap').onclick=()=>{tkEnd();save();renderMap();showOnly('map')};return}
   P.rec[st]=(P.rec[st]||[]).concat([{c:n,at:Date.now()}]).slice(-20);
   if(P.run){P.run.c+=n;P.run.n+=setRes.length}
   let title,sub='',after=null,stop=false;const k0=ISL(st);
@@ -765,10 +781,10 @@ function endSet(){
   const miss=setRes.filter(r=>!r.pass);
   R.innerHTML=`<div class="badge ${md||'st'}" ${md?'':'style="background:var(--line)"'}>${md?{g:'金',s:'銀',b:'銅'}[md]:n}</div><h2>${title}</h2><p>${n} / ${SET} もん ○</p><p>${sub}</p>
   ${miss.length?`<div class="rep" style="text-align:left"><h3>まちがえた・時間が かかった 問題</h3>${miss.map(r=>`<div class="mrow">${r.q}＝<b>${r.rem?r.ans[0]+' あまり '+r.ans[1]:r.ans[0]}</b>${r.ok?' <small>（正解・時間）</small>':''}${r.trick?`<div class="tk">工夫：${r.trick}</div>`:r.trap?'<div class="tk">工夫できない 問題</div>':''}</div>`).join('')}</div>`:''}
-  <div class="mapbtns" style="justify-content:center">${stop?(FREE?'<button class="btn" id="rsNext">（見本）さいしょから もういちど</button>':''):'<button class="btn" id="rsNext">つづける</button>'+(FREE?'':'<button class="btn ghost" id="rsQuit">ここで おわる</button>')}<button class="btn ghost" id="rsMap">ちず</button></div>`;
+  <div class="mapbtns" style="justify-content:center">${stop?tkBtn(k0)+(FREE?'<button class="btn ghost" id="rsNext">（見本）さいしょから もういちど</button>':''):'<button class="btn" id="rsNext">つづける</button>'+(FREE?'':'<button class="btn ghost" id="rsQuit">ここで おわる</button>')}<button class="btn ghost" id="rsMap">ちず</button></div>`;
   if(after)after();save();
   if($('#rsNext'))$('#rsNext').onclick=()=>start();
-  if($('#rsQuit'))$('#rsQuit').onclick=()=>{runRec('quit');save();quitScreen()};$('#rsMap').onclick=()=>{renderMap();showOnly('map')};
+  tkBind();if($('#rsQuit'))$('#rsQuit').onclick=()=>{runRec('quit');save();quitScreen()};$('#rsMap').onclick=()=>{renderMap();showOnly('map')};
 }
 function overlay(title,sub,kind,then,btn){const o=el('div','ovl '+(kind||''));o.innerHTML=`<div class="ovbox"><div class="ovt">${title}</div><div class="ovs">${sub}</div><button class="btn">${btn||'OK'}</button></div>`;document.body.appendChild(o);
   const go=()=>{o.remove();removeEventListener('keydown',kd,true);then&&then()};const kd=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();go()}};
@@ -784,7 +800,7 @@ function renderMap(){
   document.querySelectorAll('#mapBody [data-lap]').forEach(b=>b.onclick=()=>{P.lapT=[+b.dataset.lap,+b.dataset.lap];save();renderMap()});
   document.querySelectorAll('#mapBody .step').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(!FREE){runBegin(ISL(i));save();start();return}if(P.run)runRec('quit');goIsland(ISL(i));P.stage=i;P.run={k:ISL(i),at:Date.now(),from:danOf(i),c:0,n:0};if(isAtGoal())P.goalPlay=1;save();start()});
 }
-$('#mapBtn').onclick=()=>{renderMap();showOnly('map')};
+$('#mapBtn').onclick=()=>{if(tkOn()){tkEnd();save()}renderMap();showOnly('map')};
 $('#mapBack').onclick=()=>start();
 
 /* ===== おとな ===== */
@@ -811,7 +827,7 @@ addEventListener('keydown',e=>{if($('#q').hidden||$('#play').hidden||document.qu
 
 /* 12/25 ボス: どの 画面も エンターで つぎへ（けっか→つづける、ゴール→もういちど、ちず→もどる） */
 addEventListener('keydown',e=>{if(e.key!=='Enter'||document.querySelector('.ovl'))return;const t=e.target;if(t&&/INPUT|SELECT|TEXTAREA/.test(t.tagName))return;
-  const b=!$('#play').hidden&&!$('#result').hidden?($('#rsNext')||$('#gpAgain')):!$('#map').hidden?$('#mapBack'):null;if(b){e.preventDefault();b.click()}});
+  const b=!$('#play').hidden&&!$('#result').hidden?($('#rsNext')||$('#tkGo')||$('#gpAgain')):!$('#map').hidden?$('#mapBack'):null;if(b){e.preventDefault();b.click()}});
 function showOnly(id){['play','map','gate','teacher'].forEach(x=>$('#'+x).hidden=x!==id);document.querySelector('.topbar').hidden=(id==='gate'||id==='teacher');renderHw()}
 function gate(html){$('#gateBody').innerHTML=`<div class="gate">${html}<p class="note" style="margin-top:16px;font-size:.75rem;color:var(--muted)">版 ${VER}</p></div>`;showOnly('gate')}
 
@@ -845,6 +861,7 @@ async function loadKid(token,code){
   const newer=!!(lp&&(lp.lastPlay||0)>((cp&&cp.lastPlay)||0));
   P=Object.assign(fresh(),{v27:0,v28:0},newer?lp:(cp||{}));
   migrate27();migrate28();
+  tkEnd();   /* ひらきなおしたら 特訓は おわり（もとの 段に もどす） */
   {const sk=new URLSearchParams(location.search).get('s');if(P.run&&new Date(P.run.at).toDateString()!==new Date().toDateString())runRec('quit');if(P.stop&&!P.stopK){P.stopK=[null,null];if(P.stop.d===today()){const f=(P.runs||[]).filter(r=>r.result==='fail').pop();P.stopK[f&&f.island!=null?f.island:ISL(P.stage)]={d:P.stop.d,at:f?f.at:0}}}delete P.stop;   /* 前の形（島なし）を 島ごとに */
     if(sk==='0'||sk==='1'){if(stoppedK(+sk))goIsland(+sk);else runBegin(+sk)}}   /* ?s=0 わり算・かけ算、?s=1 工夫 */
   if(!applyJump(ME.jump)){settle();lsSet(LS.p,JSON.stringify(P));if(newer)cloudSave()}
